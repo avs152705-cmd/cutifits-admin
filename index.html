@@ -88,6 +88,8 @@ th{color:#888;font-weight:500}
 
 @media(max-width:600px){main{padding:16px 12px 40px}.grid{grid-template-columns:1fr}.stats{gap:7px}.stat{padding:12px}.stat strong{font-size:19px}header{padding:17px}}
 
+.order-line{border:1px solid var(--line);border-radius:9px;padding:12px;margin:10px 0;background:#fafafa}
+.order-line .line-bottom{display:flex;gap:12px;align-items:center}.order-line .line-bottom>div{flex:1;min-width:0}.order-line input{margin-bottom:4px}.line-summary{font-size:14px;font-weight:600;line-height:1.5}.order-total{display:flex;justify-content:space-between;align-items:center;padding:14px 0;border-top:1px solid var(--line);margin-top:14px}.order-total strong{font-size:23px}.order-card{border:1px solid var(--line);border-radius:10px;padding:14px;margin:10px 0}.order-card-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}.order-card-head strong{overflow-wrap:anywhere}.order-card details{margin:10px 0}.order-card summary{cursor:pointer;font-size:14px;color:#555}.order-card ul{padding-left:18px;font-size:13px;line-height:1.8}.order-card .grid{gap:8px}.order-card .grid input,.order-card .grid select{margin-bottom:4px}.order-card .secondary{margin-top:8px}.order-status{font-size:13px;color:#555;margin:8px 0}.order-feedback{white-space:pre-wrap;color:#555;font-size:13px;margin:10px 0;line-height:1.6}button:disabled{opacity:.45;cursor:default}
 </style>
 
 </head>
@@ -304,7 +306,7 @@ th{color:#888;font-weight:500}
 
   <option value="completed">已完成</option>
 
-  <option value="cancelled">已取消</option>
+
 
 </select>
 
@@ -318,17 +320,17 @@ th{color:#888;font-weight:500}
 
               <option value="paid">已付款</option>
 
-              <option value="refunded">已退款</option>
+
 
             </select>
 
           </div>
 
-          <div><label>訂單金額</label><input id="orderAmount" type="number" min="0" placeholder="0"></div>
+          
 
-          <div><label>運費</label><input id="shippingFee" type="number" min="0" value="0"></div>
+          <div><label>物流費用</label><input id="shippingFee" type="number" min="0" step="0.01" value="0"></div>
 
-          <div><label>付款手續費</label><input id="paymentFee" type="number" min="0" value="0"></div>
+          <div><label>金流手續費</label><input id="paymentFee" type="number" min="0" step="0.01" value="0"></div>
 
         </div>
 
@@ -344,9 +346,13 @@ th{color:#888;font-weight:500}
 
         <textarea id="orderNotes" rows="2" placeholder="訂單備註"></textarea>
 
-        <button class="primary" onclick="addOrder()">新增訂單</button>
-
-        <p class="notice">目前此功能只建立訂單紀錄，不會自動建立訂單商品明細或扣除庫存。</p>
+        <h3 style="margin-top:18px">訂單商品明細</h3>
+        <div id="orderLines"></div>
+        <button type="button" class="secondary" id="addOrderLine">＋ 新增商品</button>
+        <div class="order-total"><span>商品總額</span><strong id="orderAmount">NT$ 0</strong></div>
+        <p class="notice">按 SKU 售價 × 數量計算。物流及金流費用分開記錄，不計入商品總額。儲存時會立即扣庫存。</p>
+        <button class="primary" id="saveOrder" onclick="addOrder()">建立訂單並扣庫存</button>
+        <div id="orderFeedback" class="order-feedback" role="status" aria-live="polite"></div>
 
       </div>
 
@@ -354,7 +360,7 @@ th{color:#888;font-weight:500}
 
         <h3>訂單清單</h3>
 
-        <div id="orderList" class="table-wrap">載入中…</div>
+        <div id="orderList">載入中…</div>
 
       </div>
 
@@ -391,6 +397,9 @@ let variants = [];
 let orders = [];
 
 let expenses = [];
+let orderItems = [];
+let orderBusy = false;
+let orderDraft = [{variant_id:"",quantity:1}];
 
 function msg(t){document.getElementById('message').textContent=t}
 
@@ -476,11 +485,13 @@ async function logout(){
 
 async function getTable(name){
 
-  const {data,error}=await db.from(name).select('*');
-
-  if(error)throw new Error(name+'：'+error.message);
-
-  return data||[];
+  const rows=[];
+  for(let offset=0;;offset+=500){
+    const {data,error}=await db.from(name).select('*').order('id').range(offset,offset+499);
+    if(error)throw new Error(name+'：'+error.message);
+    rows.push(...(data||[]));
+    if(!data||data.length<500)return rows;
+  }
 
 }
 
@@ -488,11 +499,11 @@ async function refreshAll(){
 
   try{
 
-    [products,variants,orders,expenses]=await Promise.all([
+    [products,variants,orders,expenses,orderItems]=await Promise.all([
 
       getTable('products'),getTable('product_variants'),
 
-      getTable('orders'),getTable('expenses')
+      getTable('orders'),getTable('expenses'),getTable('order_items')
 
     ]);
 
@@ -510,7 +521,7 @@ function renderAll(){
 
   document.getElementById('statOrders').textContent=orders.length;
 
-  renderProducts();renderVariants();renderOrders();renderExpenses();renderHome();
+  renderProducts();renderVariants();renderOrderLines();renderOrders();renderExpenses();renderHome();
 
 }
 
@@ -626,9 +637,9 @@ async function changeStock(id,current){
 
   if(!Number.isInteger(n)||n<0){alert('請輸入大於或等於 0 的整數');return}
 
-  const {error}=await db.from('product_variants').update({stock_quantity:n}).eq('id',id);
-
+  const {data,error}=await db.from('product_variants').update({stock_quantity:n}).eq('id',id).eq('stock_quantity',current).select('id');
   if(error){alert('更新庫存失敗：'+error.message);return}
+  if(!data.length){alert('庫存已變更，請確認新庫存後再調整。');await refreshAll();return}
 
   await refreshAll();
 
@@ -636,58 +647,110 @@ async function changeStock(id,current){
 
 const orderStatusLabels={pending:'待處理',paid:'已付款',shipped:'已出貨',completed:'已完成',cancelled:'已取消'};
 const paymentStatusLabels={unpaid:'未付款',paid:'已付款',refunded:'已退款'};
-function renderOrders(){
-
-  const el=document.getElementById('orderList');
-
-  if(!orders.length){el.innerHTML='<div class="empty">目前沒有訂單</div>';return}
-
-  el.innerHTML='<table><thead><tr><th>訂單編號</th><th>通路</th><th>顧客</th><th>金額</th><th>狀態</th><th>付款</th></tr></thead><tbody>'+
-
-  orders.map(o=>`<tr><td>${esc(o.order_number)}</td><td>${esc(o.channel)}</td><td>${esc(o.customer_name)}</td><td>$${esc(o.total_amount)}</td><td>${esc(orderStatusLabels[o.order_status]||o.order_status)}</td><td>${esc(paymentStatusLabels[o.payment_status]||o.payment_status)}</td></tr>`).join('')+
-
-  '</tbody></table>';
-
+const el=id=>document.getElementById(id);
+const nt=n=>'NT$ '+Number(n||0).toLocaleString('zh-TW',{maximumFractionDigits:2});
+const statusOptions=(map,selected,only)=>Object.entries(map).filter(([key])=>!only||only.includes(key)).map(([key,label])=>'<option value="'+esc(key)+'"'+(key===selected?' selected':'')+'>'+esc(label)+'</option>').join('');
+function renderOrderLines(){
+  const holder=el('orderLines');
+  holder.innerHTML=orderDraft.map((line,i)=>{
+    const options=variants.map(v=>'<option value="'+esc(v.id)+'"'+(v.id===line.variant_id?' selected':'')+'>'+esc(productName(v.product_id)+'｜'+v.color+' / '+v.size+'｜'+v.sku+'｜剩 '+v.stock_quantity+'｜'+nt(v.selling_price))+'</option>').join('');
+    const missing=line.variant_id&&!variants.some(v=>v.id===line.variant_id)?'<option value="'+esc(line.variant_id)+'" selected>SKU 已不存在</option>':'';
+    return '<div class="order-line"><label for="lineSku'+i+'">商品／顏色／尺寸</label><select id="lineSku'+i+'" data-line="'+i+'" data-field="variant_id"><option value="">請選擇 SKU</option>'+options+missing+'</select><div class="line-bottom"><div><label for="lineQty'+i+'">數量</label><input id="lineQty'+i+'" data-line="'+i+'" data-field="quantity" type="number" inputmode="numeric" min="1" step="1" value="'+esc(line.quantity)+'"></div><div class="line-summary" id="lineSum'+i+'"></div><button type="button" class="secondary" data-remove="'+i+'" '+(orderDraft.length===1?'disabled':'')+'>移除</button></div></div>';
+  }).join('');
+  el('addOrderLine').disabled=orderDraft.length>=100||!variants.length||orderBusy;
+  updateOrderTotals();
 }
-
+function updateOrderTotals(){
+  let sum=0;
+  orderDraft.forEach((line,i)=>{
+    const v=variants.find(x=>x.id===line.variant_id),q=Number(line.quantity);
+    const valid=Number.isSafeInteger(q)&&q>0;
+    const amount=v&&valid?Math.round(Number(v.selling_price)*100)*q:0;
+    sum+=amount;
+    const display=el('lineSum'+i);
+    if(display)display.textContent=v?(valid?nt(amount/100)+(q>v.stock_quantity?' · 庫存不足':''):'請輸入正整數'):'—';
+  });
+  el('orderAmount').textContent=nt(sum/100);
+}
+el('orderLines').addEventListener('input',e=>{
+  const t=e.target;if(t.dataset.line===undefined)return;
+  orderDraft[Number(t.dataset.line)][t.dataset.field]=t.value;
+  updateOrderTotals();
+});
+el('orderLines').addEventListener('change',e=>{
+  const t=e.target;if(t.dataset.line===undefined)return;
+  orderDraft[Number(t.dataset.line)][t.dataset.field]=t.value;
+  updateOrderTotals();
+});
+el('orderLines').addEventListener('click',e=>{
+  const i=e.target.dataset.remove;if(i===undefined||orderBusy||orderDraft.length===1)return;
+  orderDraft.splice(Number(i),1);renderOrderLines();
+});
+el('addOrderLine').addEventListener('click',()=>{if(orderBusy||orderDraft.length>=100)return;orderDraft.push({variant_id:'',quantity:1});renderOrderLines();});
+el('orderStatus').addEventListener('change',()=>{if(el('orderStatus').value==='paid')el('paymentStatus').value='paid';});
+function renderOrders(){
+  const holder=el('orderList');
+  if(!orders.length){holder.innerHTML='<div class="empty">目前沒有訂單</div>';return}
+  holder.innerHTML=[...orders].sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at))).map(o=>{
+    const items=orderItems.filter(x=>x.order_id===o.id);
+    const detail=items.length?'<ul>'+items.map(x=>'<li>'+esc(x.product_name)+' ・ '+esc(x.color)+' / '+esc(x.size)+' ・ '+esc(x.sku)+'<br>'+esc(nt(x.unit_price))+' × '+esc(x.quantity)+' = '+esc(nt(Number(x.unit_price)*Number(x.quantity)))+'</li>').join('')+'</ul>':'<p class="notice">舊訂單沒有商品明細，不會自動補庫存。</p>';
+    const id=esc(o.id);
+    return '<article class="order-card"><div class="order-card-head"><strong>'+esc(o.order_number)+'</strong><strong>'+esc(nt(o.total_amount))+'</strong></div><div class="order-status">'+esc(o.channel)+'｜'+esc(o.customer_name||'未填顧客')+'｜'+esc(orderStatusLabels[o.order_status]||o.order_status)+' / '+esc(paymentStatusLabels[o.payment_status]||o.payment_status)+'</div><details><summary>商品明細（'+items.length+' 項）</summary>'+detail+'<p class="notice">物流：'+esc(nt(o.shipping_fee))+'｜金流：'+esc(nt(o.payment_fee))+'</p></details><div class="grid"><div><label for="os-'+id+'">訂單狀態</label><select id="os-'+id+'" data-status="'+id+'">'+statusOptions(orderStatusLabels,o.order_status,o.order_status==='cancelled'?['cancelled']:null)+'</select></div><div><label for="ps-'+id+'">付款狀態</label><select id="ps-'+id+'">'+statusOptions(paymentStatusLabels,o.payment_status)+'</select></div></div><button type="button" class="secondary" data-save-status="'+id+'">儲存狀態</button><p class="order-feedback" id="feedback-'+id+'" role="status"></p></article>';
+  }).join('');
+}
+el('orderList').addEventListener('change',e=>{if(e.target.dataset.status&&e.target.value==='paid')el('ps-'+e.target.dataset.status).value='paid';});
+el('orderList').addEventListener('click',async e=>{
+  const id=e.target.dataset.saveStatus;if(!id||orderBusy)return;
+  const o=orders.find(x=>x.id===id);if(!o)return;
+  const status=el('os-'+id).value,payment=el('ps-'+id).value,feedback=el('feedback-'+id);
+  if(status==='paid'&&payment!=='paid'){feedback.textContent='已付款訂單的付款狀態需為已付款';return}
+  if(payment==='refunded'&&status!=='cancelled'){feedback.textContent='退款請同時取消訂單，並確認商品已退回。';return}
+  if(status==='cancelled'&&o.order_status!=='cancelled'&&!confirm('確定取消？新版本訂單會補回原扣庫存。若已出貨，請先確認商品已實際退回。舊訂單無明細不會自動補回。'))return;
+  orderBusy=true;e.target.disabled=true;feedback.textContent='儲存中…';
+  try{
+    const {error}=await db.rpc('cf_update_order',{p_order_id:id,p_order_status:status,p_payment_status:payment,p_expected_order_status:o.order_status,p_expected_payment_status:o.payment_status});
+    if(error)throw error;
+    await refreshAll();
+    const f=el('feedback-'+id);if(f)f.textContent='訂單狀態已更新。';
+  }catch(err){feedback.textContent='更新失敗：'+err.message;}
+  finally{orderBusy=false;e.target.disabled=false;}
+});
 async function addOrder(){
-
-  const order_number=document.getElementById('orderNumber').value.trim();
-
-  if(!order_number){alert('請輸入訂單編號');return}
-
-  const record={
-
-    order_number,
-
-    channel:document.getElementById('orderChannel').value,
-
-    customer_name:document.getElementById('customerName').value.trim()||null,
-
-    customer_phone:document.getElementById('customerPhone').value.trim()||null,
-
-    order_status:document.getElementById('orderStatus').value,
-
-    payment_status:document.getElementById('paymentStatus').value,
-
-    total_amount:Number(document.getElementById('orderAmount').value)||0,
-
-    shipping_fee:Number(document.getElementById('shippingFee').value)||0,
-
-    payment_fee:Number(document.getElementById('paymentFee').value)||0,
-
-    notes:document.getElementById('orderNotes').value.trim()||null
-
-  };
-
-  const {error}=await db.from('orders').insert(record);
-
-  if(error){alert('新增訂單失敗：'+error.message+'\n訂單狀態：'+record.order_status+'\n付款狀態：'+record.payment_status+'\n通路：'+record.channel);return}
-
-  ['orderNumber','customerName','customerPhone','orderAmount','orderNotes'].forEach(id=>document.getElementById(id).value='');
-
-  await refreshAll();
-
+  if(orderBusy)return;
+  const feedback=el('orderFeedback');
+  const fail=t=>{feedback.textContent=t;};
+  const order_number=el('orderNumber').value.trim();
+  if(!order_number)return fail('請輸入訂單編號');
+  const seen=new Set(),items=[];
+  for(const line of orderDraft){
+    const v=variants.find(x=>x.id===line.variant_id),q=Number(line.quantity);
+    if(!v)return fail('請選擇每項商品的 SKU');
+    if(seen.has(v.id))return fail('同一 SKU 請合併為一項');
+    if(!Number.isSafeInteger(q)||q<1||q>999999999)return fail('數量必須為正整數');
+    if(q>Number(v.stock_quantity))return fail('庫存不足：'+productName(v.product_id)+' / '+v.color+' / '+v.size);
+    seen.add(v.id);items.push({variant_id:v.id,quantity:q});
+  }
+  const shipping=Number(el('shippingFee').value||0),fee=Number(el('paymentFee').value||0);
+  if(![shipping,fee].every(n=>Number.isFinite(n)&&n>=0&&n<=9999999999.99&&Math.abs(n*100-Math.round(n*100))<0.001))return fail('費用請填非負金額，最多兩位小數');
+  const status=el('orderStatus').value,payment=el('paymentStatus').value;
+  if(status==='paid'&&payment!=='paid')return fail('請核對付款狀態');
+  const record={order_number,channel:el('orderChannel').value,customer_name:el('customerName').value.trim()||null,customer_phone:el('customerPhone').value.trim()||null,order_status:status,payment_status:payment,shipping_fee:shipping,payment_fee:fee,notes:el('orderNotes').value.trim()||null};
+  orderBusy=true;el('saveOrder').disabled=true;el('addOrderLine').disabled=true;fail('正在建立訂單…');
+  const controls=[...document.querySelectorAll('#orders .card:first-of-type input,#orders .card:first-of-type select,#orders .card:first-of-type textarea,#orderLines button')];
+  controls.forEach(x=>x.disabled=true);
+  try{
+    const {error}=await db.rpc('cf_create_order',{p_order:record,p_items:items});
+    if(error)throw error;
+    ['orderNumber','customerName','customerPhone','orderNotes'].forEach(id=>el(id).value='');
+    el('shippingFee').value='0';el('paymentFee').value='0';el('orderStatus').value='pending';el('paymentStatus').value='unpaid';
+    orderDraft=[{variant_id:'',quantity:1}];
+    fail('訂單已建立，庫存已扣除。');
+    await refreshAll();
+  }catch(err){
+    fail('新增失敗：'+err.message+'。若網路中斷，請先重新整理並核對訂單編號，以免重複送出。');
+  }finally{
+    orderBusy=false;controls.forEach(x=>x.disabled=false);el('saveOrder').disabled=false;renderOrderLines();
+  }
 }
 
 function renderExpenses(){
@@ -738,6 +801,7 @@ function showPage(id,btn){
 
 }
 
+renderOrderLines();
 initConnection();
 
 </script>
