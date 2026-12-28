@@ -90,6 +90,7 @@ th{color:#888;font-weight:500}
 
 .order-line{border:1px solid var(--line);border-radius:9px;padding:12px;margin:10px 0;background:#fafafa}
 .order-line .line-bottom{display:flex;gap:12px;align-items:center}.order-line .line-bottom>div{flex:1;min-width:0}.order-line input{margin-bottom:4px}.line-summary{font-size:14px;font-weight:600;line-height:1.5}.order-total{display:flex;justify-content:space-between;align-items:center;padding:14px 0;border-top:1px solid var(--line);margin-top:14px}.order-total strong{font-size:23px}.order-card{border:1px solid var(--line);border-radius:10px;padding:14px;margin:10px 0}.order-card-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}.order-card-head strong{overflow-wrap:anywhere}.order-card details{margin:10px 0}.order-card summary{cursor:pointer;font-size:14px;color:#555}.order-card ul{padding-left:18px;font-size:13px;line-height:1.8}.order-card .grid{gap:8px}.order-card .grid input,.order-card .grid select{margin-bottom:4px}.order-card .secondary{margin-top:8px}.order-status{font-size:13px;color:#555;margin:8px 0}.order-feedback{white-space:pre-wrap;color:#555;font-size:13px;margin:10px 0;line-height:1.6}button:disabled{opacity:.45;cursor:default}
+.report-toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px}.report-toolbar select{width:auto;min-width:145px;margin:0}.report-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:14px}.report-kpi{border:1px solid var(--line);border-radius:10px;padding:14px;min-width:0;background:#fff}.report-kpi span{font-size:12px;color:#666}.report-kpi strong{display:block;font-size:clamp(16px,3vw,26px);line-height:1.35;margin-top:8px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}.report-kpi.dark{background:#171717;color:white}.report-kpi.dark span{color:#ccc}.report-row{display:flex;justify-content:space-between;align-items:center;gap:12px;border-bottom:1px solid var(--line);padding:12px 0;font-size:14px}.report-row:last-child{border:0}.report-row strong{text-align:right;white-space:nowrap}.report-rank{padding:13px 0;border-bottom:1px solid var(--line)}.report-rank:last-child{border:0}.report-rank p{margin:6px 0;font-size:12px;color:#777}.report-track{height:5px;background:#eee;border-radius:10px;overflow:hidden}.report-track i{display:block;height:100%;background:#222;border-radius:10px}.report-trend{display:flex;align-items:end;gap:5px;min-height:160px;overflow-x:auto;padding-top:10px}.report-day{flex:1;min-width:22px;text-align:center;font-size:10px;color:#666}.report-day .bar-area{height:120px;display:flex;align-items:end;justify-content:center}.report-day .bar{background:#333;width:70%;min-height:2px;border-radius:3px 3px 0 0}.report-day .bar.zero{background:#ddd}.report-two{display:grid;grid-template-columns:1fr 1fr;gap:12px}.report-note{font-size:12px;color:#666;line-height:1.6}.insight{border-bottom:1px solid var(--line);padding:12px 0;line-height:1.6;font-size:14px}.insight:last-child{border:0}.report-actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.report-actions button{flex:1}.expense-amount{font-variant-numeric:tabular-nums}.report-kpi small{display:block;font-size:11px;color:inherit;opacity:.7;margin-top:5px}@media(max-width:650px){.report-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.report-two{grid-template-columns:1fr;gap:0}.report-kpi{padding:12px}.report-trend{gap:4px}}
 </style>
 
 </head>
@@ -146,7 +147,7 @@ th{color:#888;font-weight:500}
 
   <nav>
 
-    <button class="active" onclick="showPage('home',this)">總覽</button>
+    <button class="active" onclick="showPage('home',this)">總覽</button><button onclick="showPage('analytics',this)">營運分析</button>
 
     <button onclick="showPage('products',this)">商品管理</button>
 
@@ -163,7 +164,7 @@ th{color:#888;font-weight:500}
 
     <section id="home" class="page">
 
-      <h2>營運總覽</h2>
+      <h2>營運總覽</h2><div class="report-kpis"><div class="report-kpi dark"><span>本月有效訂單金額</span><strong id="homeRevenue">—</strong></div><div class="report-kpi"><span>本月已付款金額</span><strong id="homePaid">—</strong></div><div class="report-kpi"><span>本月預估淨利</span><strong id="homeProfit">—</strong></div><div class="report-kpi"><span>待出貨訂單</span><strong id="homeUnshipped">—</strong></div></div><p class="report-note">有效訂單包含未付款訂單，淨利為依現有成本計算的預估值。</p><button class="secondary" onclick="showPage('analytics',document.querySelector('nav button:nth-child(2)'))">查看完整營運報表</button>
 
       <div class="stats">
 
@@ -193,7 +194,15 @@ th{color:#888;font-weight:500}
 
     </section>
 
-    <section id="products" class="page hidden">
+    <section id="analytics" class="page hidden">
+<h2>營運分析</h2><div class="report-toolbar"><select id="reportPeriod" aria-label="統計期間"><option value="month">本月</option><option value="lastmonth">上個月</option><option value="7">最近 7 天</option><option value="30">最近 30 天</option><option value="90">最近 90 天</option></select><span id="reportRange" class="notice"></span><button id="reportRefresh" class="secondary">重新整理</button></div>
+<div id="reportKpis" class="report-kpis"></div><p id="reportQuality" class="report-note" role="status"></p>
+<div class="card"><h3>銷售趨勢</h3><div id="reportTrend"></div><p class="report-note">以訂單成立日期計算有效商品銷售額（不含取消及退款）。</p></div>
+<div class="report-two"><div class="card"><h3>成本及支出</h3><div id="reportCost"></div><p class="report-note">進貨付款另列，不重複扣除已售商品成本；訂單的物流／金流欄位優先於同訂單同類支出。</p></div><div class="card"><h3>銷售通路</h3><div id="reportChannel"></div></div></div>
+<div class="card"><h3>熱銷商品排行</h3><div id="reportRank"></div></div>
+<div class="card"><h3>智慧營運提醒</h3><div id="reportInsights"></div><p class="report-note">依照目前資料與規則即時計算，不會自動修改庫存或定價。</p></div>
+<div class="card"><h3>AI 營運分析</h3><p class="notice">將選定期間的彙總數據複製至 ChatGPT，讓 AI 提供定價、補貨、銷售與成本建議。不包含客戶姓名、電話或訂單編號。</p><div class="report-actions"><button id="copyReport" class="primary">複製 AI 分析資料</button><button id="openAI" class="secondary">開啟 ChatGPT</button></div><p id="aiFeedback" class="report-note" role="status"></p><textarea id="aiReportText" class="hidden" rows="8" readonly aria-label="AI 分析資料"></textarea></div></section>
+<section id="products" class="page hidden">
 
       <h2>商品管理</h2>
 
@@ -381,7 +390,7 @@ th{color:#888;font-weight:500}
     </section>
     <section id="expenses" class="page hidden">
 
-      <h2>支出紀錄</h2>
+      <h2>支出紀錄</h2><div class="card"><h3>新增支出</h3><div class="grid"><div><label for="expenseCategory">支出分類</label><select id="expenseCategory"><option value="packaging">包裝材料</option><option value="shipping">物流費用</option><option value="payment_fee">金流手續費</option><option value="product_cost">商品進貨付款</option><option value="other">其他支出</option></select></div><div><label for="expenseDate">日期</label><input id="expenseDate" type="date"></div><div><label for="expenseAmount">金額（元）</label><input id="expenseAmount" type="number" min="0.01" step="0.01" inputmode="decimal"></div><div><label for="expenseOrder">關聯訂單（選填）</label><select id="expenseOrder"><option value="">不關聯訂單</option></select></div></div><label for="expenseDescription">項目名稱／說明</label><input id="expenseDescription" placeholder="例如：破壞袋一包"><p class="notice">商品進貨付款只記錄支出，不再從預估淨利扣減。單筆訂單的物流或金流費已填在訂單時，不要重複記錄。</p><button id="expenseSave" class="primary">儲存支出</button><p id="expenseFeedback" class="order-feedback" role="status"></p></div>
 
       <div class="card">
 
@@ -389,7 +398,7 @@ th{color:#888;font-weight:500}
 
         <div id="expenseList" class="table-wrap">載入中…</div>
 
-        <p class="notice">此頁先讀取資料庫既有的 expenses 紀錄。新增支出功能待確認資料表欄位後再接上，避免寫入錯誤。</p>
+        <p class="notice">支出資料保存在原本的 Supabase 資料表。</p>
 
       </div>
 
@@ -534,7 +543,7 @@ function renderAll(){
 
   document.getElementById('statOrders').textContent=orders.length;
 
-  renderProducts();renderVariants();renderOrderLines();renderOrders();renderExpenses();renderHome();renderProcurement();
+  renderProducts();renderVariants();renderOrderLines();renderOrders();renderExpenses();renderHome();renderProcurement();renderAnalytics();
 
 }
 
@@ -712,12 +721,12 @@ function renderOrders(){
     const items=orderItems.filter(x=>x.order_id===o.id);
     const detail=items.length?'<ul>'+items.map(x=>'<li>'+esc(x.product_name)+' ・ '+esc(x.color)+' / '+esc(x.size)+' ・ '+esc(x.sku)+' ・ '+esc(modeLabels[x.fulfillment_type]||'現貨')+(x.fulfillment_type==='preorder'?'（到貨 '+esc(x.received_quantity)+'/'+esc(x.quantity)+'）':'')+'<br>'+esc(nt(x.unit_price))+' × '+esc(x.quantity)+' = '+esc(nt(Number(x.unit_price)*Number(x.quantity)))+'</li>').join('')+'</ul>':'<p class="notice">舊訂單沒有商品明細，不會自動補庫存。</p>';
     const id=esc(o.id);
-    return '<article class="order-card"><div class="order-card-head"><strong>'+esc(o.order_number)+'</strong><strong>'+esc(nt(o.total_amount))+'</strong></div><div class="order-status">'+esc(o.channel)+'｜'+esc(o.customer_name||'未填顧客')+'｜'+esc(orderStatusLabels[o.order_status]||o.order_status)+' / '+esc(paymentStatusLabels[o.payment_status]||o.payment_status)+'</div><details><summary>商品明細（'+items.length+' 項）</summary>'+detail+'<p class="notice">物流：'+esc(nt(o.shipping_fee))+'｜金流：'+esc(nt(o.payment_fee))+'</p></details><div class="grid"><div><label for="os-'+id+'">訂單狀態</label><select id="os-'+id+'" data-status="'+id+'">'+statusOptions(orderStatusLabels,o.order_status,o.order_status==='cancelled'?['cancelled']:null)+'</select></div><div><label for="ps-'+id+'">付款狀態</label><select id="ps-'+id+'">'+statusOptions(paymentStatusLabels,o.payment_status)+'</select></div></div><button type="button" class="secondary" data-save-status="'+id+'">儲存狀態</button><p class="order-feedback" id="feedback-'+id+'" role="status"></p></article>';
+    return '<article class="order-card"><div class="order-card-head"><strong>'+esc(o.order_number)+'</strong><strong>'+esc(nt(o.total_amount))+'</strong></div><div class="order-status">'+esc(o.channel)+'｜'+esc(o.customer_name||'未填顧客')+'｜'+esc(orderStatusLabels[o.order_status]||o.order_status)+' / '+esc(paymentStatusLabels[o.payment_status]||o.payment_status)+'</div><details><summary>商品明細（'+items.length+' 項）</summary>'+detail+'<p class="notice">物流：'+esc(nt(o.shipping_fee))+'｜金流：'+esc(nt(o.payment_fee))+'</p><button class="secondary" type="button" data-edit-fees="'+id+'">補填物流／金流費</button></details><div class="grid"><div><label for="os-'+id+'">訂單狀態</label><select id="os-'+id+'" data-status="'+id+'">'+statusOptions(orderStatusLabels,o.order_status,o.order_status==='cancelled'?['cancelled']:null)+'</select></div><div><label for="ps-'+id+'">付款狀態</label><select id="ps-'+id+'">'+statusOptions(paymentStatusLabels,o.payment_status)+'</select></div></div><button type="button" class="secondary" data-save-status="'+id+'">儲存狀態</button><p class="order-feedback" id="feedback-'+id+'" role="status"></p></article>';
   }).join('');
 }
 el('orderList').addEventListener('change',e=>{if(e.target.dataset.status&&e.target.value==='paid')el('ps-'+e.target.dataset.status).value='paid';});
 el('orderList').addEventListener('click',async e=>{
-  const id=e.target.dataset.saveStatus;if(!id||orderBusy)return;
+  const feeId=e.target.dataset.editFees;if(feeId){if(!orderBusy)await editOrderFees(feeId);return;}const id=e.target.dataset.saveStatus;if(!id||orderBusy)return;
   const o=orders.find(x=>x.id===id);if(!o)return;
   const status=el('os-'+id).value,payment=el('ps-'+id).value,feedback=el('feedback-'+id);
   if(status==='paid'&&payment!=='paid'){feedback.textContent='已付款訂單的付款狀態需為已付款';return}
@@ -828,22 +837,154 @@ el('myshipPending').addEventListener('click',async e=>{
   }catch(err){f.textContent='處理失敗：'+err.message;}
   finally{myshipBusy=false;orderBusy=false;t.disabled=false;renderOrderLines();}
 });
-function renderExpenses(){
 
-  const el=document.getElementById('expenseList');
-
-  if(!expenses.length){el.innerHTML='<div class="empty">目前沒有支出紀錄，或資料表尚無資料</div>';return}
-
-  const keys=Object.keys(expenses[0]);
-
-  el.innerHTML='<table><thead><tr>'+keys.map(k=>`<th>${esc(k)}</th>`).join('')+'</tr></thead><tbody>'+
-
-  expenses.map(row=>'<tr>'+keys.map(k=>`<td>${esc(row[k])}</td>`).join('')+'</tr>').join('')+
-
-  '</tbody></table>';
-
+const expenseLabels={product_cost:'商品進貨付款',packaging:'包裝材料',payment_fee:'金流手續費',shipping:'物流費用',other:'其他支出'};
+const cents=n=>Math.round(Number(n||0)*100);
+const fmtC=n=>nt(n/100);
+const taipeiDate=(value=new Date())=>{const d=new Date(value);if(!Number.isFinite(d.getTime()))return '';const p=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(d).map(x=>[x.type,x.value]));return p.year+'-'+p.month+'-'+p.day;};
+const dateAdd=(day,n)=>{const d=new Date(day+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);};
+function reportRange(period,today=taipeiDate()){
+ const month=today.slice(0,7)+'-01';
+ if(period==='month')return {start:month,end:today};
+ if(period==='lastmonth'){const end=dateAdd(month,-1);return {start:end.slice(0,7)+'-01',end};}
+ const days=[7,30,90].includes(Number(period))?Number(period):30;
+ return {start:dateAdd(today,1-days),end:today};
 }
-
+const within=(day,r)=>Boolean(day&&day>=r.start&&day<=r.end);
+const validOrder=o=>['pending','paid','shipped','completed'].includes(o.order_status)&&o.payment_status!=='refunded';
+function calculateReport(range,sourceOrders=orders,sourceItems=orderItems,sourceExpenses=expenses,sourceVariants=variants){
+ const all=new Map(sourceOrders.map(o=>[o.id,o])),active=sourceOrders.filter(o=>validOrder(o)&&within(taipeiDate(o.created_at),range)),ids=new Set(active.map(o=>o.id)),byOrder=new Map(),vmap=new Map(sourceVariants.map(v=>[v.id,v]));
+ const ranks=new Map(),channels=new Map(),trend=new Map();
+ for(const i of sourceItems){if(!ids.has(i.order_id))continue;const list=byOrder.get(i.order_id)||[];list.push(i);byOrder.set(i.order_id,list);}
+ let revenue=0,paid=0,cogs=0,shipping=0,payment=0,units=0,missing=0,zeroCost=0,costsUnconfirmed=0;
+ for(const o of active){
+  const amount=cents(o.total_amount),items=byOrder.get(o.id)||[];revenue+=amount;if(o.payment_status==='paid')paid+=amount;
+  shipping+=cents(o.shipping_fee);payment+=cents(o.payment_fee);
+  if(cents(o.shipping_fee)===0||cents(o.payment_fee)===0)costsUnconfirmed++;
+  const day=taipeiDate(o.created_at);trend.set(day,(trend.get(day)||0)+amount);
+  channels.set(o.channel||'其他',(channels.get(o.channel||'其他')||0)+amount);
+  if(!items.length||items.reduce((n,i)=>n+cents(i.unit_price)*Number(i.quantity),0)!==amount||items.some(i=>i.unit_cost==null||!Number.isFinite(Number(i.unit_cost))||Number(i.unit_cost)<0||!Number.isSafeInteger(Number(i.quantity))||Number(i.quantity)<1))missing++;
+  for(const i of items){
+   const qty=Number(i.quantity)||0,price=cents(i.unit_price),cost=cents(i.unit_cost);
+   if(cost===0)zeroCost++;
+   units+=qty;cogs+=cost*qty;
+   const key=vmap.get(i.variant_id)?.product_id||'name:'+i.product_name;
+   const a=ranks.get(key)||{name:i.product_name,units:0,revenue:0,margin:0};
+   a.units+=qty;a.revenue+=price*qty;a.margin+=(price-cost)*qty;ranks.set(key,a);
+  }
+ }
+ let packaging=0,other=0,inventorySpend=0,recordedSpend=0,duplicate=0,cancelledFees=0,expenseShipping=0,expensePayment=0;
+ for(const ex of sourceExpenses){
+  if(!within(ex.expense_date,range))continue;
+  const amount=cents(ex.amount),o=all.get(ex.order_id);recordedSpend+=amount;
+  if(ex.category==='product_cost'){inventorySpend+=amount;continue;}
+  if(ex.category==='shipping'||ex.category==='payment_fee'){
+   const field=ex.category==='shipping'?'shipping_fee':'payment_fee';
+   // For valid orders, recorded order fee is the primary source, regardless of report date.
+   if(o&&validOrder(o)&&cents(o[field])>0){duplicate+=amount;continue;}
+   if(o&&!validOrder(o))cancelledFees+=amount;
+   if(ex.category==='shipping')expenseShipping+=amount;else expensePayment+=amount;continue;
+  }
+  if(ex.category==='packaging')packaging+=amount;else other+=amount;
+ }
+ const totalCost=cogs+shipping+payment+packaging+other+expenseShipping+expensePayment;
+ const ranked=[...ranks.values()].sort((a,b)=>b.units-a.units||b.revenue-a.revenue||a.name.localeCompare(b.name));
+ return {range,revenue,paid,unpaid:revenue-paid,cogs,shipping:shipping+expenseShipping,payment:payment+expensePayment,packaging,other,inventorySpend,recordedSpend,duplicate,cancelledFees,totalCost,profit:missing?null:revenue-totalCost,margin:!missing&&revenue>0?(revenue-totalCost)/revenue*100:null,orderCount:active.length,units,missing,zeroCost,costsUnconfirmed,ranked,channels:[...channels].sort((a,b)=>b[1]-a[1]),trend,excluded:sourceOrders.filter(o=>!validOrder(o)&&within(taipeiDate(o.created_at),range)).length};
+}
+const reportRow=(label,value)=>'<div class="report-row"><span>'+esc(label)+'</span><strong>'+esc(value)+'</strong></div>';
+const reportKpi=(label,value,sub='',dark=false)=>'<div class="report-kpi'+(dark?' dark':'')+'"><span>'+esc(label)+'</span><strong>'+esc(value)+'</strong>'+(sub?'<small>'+esc(sub)+'</small>':'')+'</div>';
+function buildInsights(a,sourceVariants=variants,sourceProducts=products){
+ const out=[];
+ if(!a.orderCount)out.push('這個期間尚無有效訂單，先累積實際銷售資料，暫不判定熱銷或滯銷。');
+ else{
+  if(a.unpaid>0)out.push('有 '+fmtC(a.unpaid)+' 的有效訂單尚未確認付款，留意賣貨便取貨及付款狀態。');
+  if(a.ranked.length&&a.units>=3)out.push('目前銷量最高：'+a.ranked[0].name+'（'+a.ranked[0].units+' 件）。可優先觀察後續需求，再決定補貨。');
+  if(a.profit!==null&&a.profit<0)out.push('按已登記成本，本期預估淨利為負。請檢查物流、包材、金流及商品售價。');
+  if(a.missing)out.push('有 '+a.missing+' 筆訂單缺明細或金額不符，請先確認成本，暫不顯示淨利。');
+  if(a.costsUnconfirmed||a.zeroCost)out.push('部分訂單費用或商品成本為 0，可能為免費或尚未填寫。請核對後再依淨利決策。');
+ }
+ const active=sourceVariants.filter(v=>sourceProducts.some(p=>p.id===v.product_id&&p.status==='active'));
+ const low=active.flatMap(v=>modesFor(v).filter(mode=>available(v,mode)<=Number(v.low_stock_threshold)).map(mode=>({v,mode})));
+ if(low.length)out.push('有 '+low.length+' 個銷售模式低於庫存提醒門檻，先檢查實際現貨及預購供貨能力。');
+ const thin=active.filter(v=>Number(v.selling_price)>0&&(Number(v.selling_price)-Number(v.cost_price))/Number(v.selling_price)<.25);
+ if(thin.length)out.push('有 '+thin.length+' 個 SKU 的商品毛利率低於 25%（未計運費與包材），可先核算完整成本再考慮定價。');
+ if(!out.length)out.push('本期暫無需特別處理的提醒，持續登記實際費用與訂單狀態。');
+ return out;
+}
+function trendBuckets(a){
+ const days=[];for(let d=a.range.start;d<=a.range.end;d=dateAdd(d,1))days.push(d);
+ const width=days.length>35?7:1,out=[];
+ for(let i=0;i<days.length;i+=width){const list=days.slice(i,i+width);out.push({date:list[0],end:list[list.length-1],amount:list.reduce((n,d)=>n+(a.trend.get(d)||0),0)});}
+ return out;
+}
+function renderAnalytics(){
+ const a=calculateReport(reportRange(el('reportPeriod').value)),home=calculateReport(reportRange('month'));
+ el('reportRange').textContent=a.range.start+' ～ '+a.range.end;
+ el('homeRevenue').textContent=fmtC(home.revenue);el('homePaid').textContent=fmtC(home.paid);
+ el('homeProfit').textContent=home.profit===null?'待核對':fmtC(home.profit);
+ el('homeUnshipped').textContent=orders.filter(o=>validOrder(o)&&['pending','paid'].includes(o.order_status)).length;
+ el('reportKpis').innerHTML=[
+ reportKpi('有效訂單金額',fmtC(a.revenue),'含尚未付款',true),reportKpi('已付款商品金額',fmtC(a.paid),'依訂單付款狀態'),reportKpi('待確認付款金額',fmtC(a.unpaid)),reportKpi('成本與營運支出',fmtC(a.totalCost),a.missing?'已知成本，明細待核對':'不含進貨付款重複扣除'),reportKpi('預估淨利',a.profit===null?'待核對':fmtC(a.profit),'非實際入帳'),reportKpi('預估淨利率',a.margin===null?'—':a.margin.toFixed(1)+'%'),reportKpi('有效訂單',a.orderCount+' 筆'),reportKpi('售出商品',a.units+' 件','依有明細訂單'),reportKpi('取消／退款排除',a.excluded+' 筆')].join('');
+ const warnings=['以訂單成立日與支出日期為準（台灣時間）；不是銀行現金流或正式會計報表。'];
+ if(a.missing)warnings.push(a.missing+' 筆訂單明細或金額不完整，淨利待核對。');
+ if(a.costsUnconfirmed||a.zeroCost)warnings.push('費用或商品成本為 0 可能尚未填寫；利潤為暫估。');
+ if(a.duplicate)warnings.push('已排除重複關聯物流／金流支出 '+fmtC(a.duplicate)+'。');
+ el('reportQuality').textContent=warnings.join(' ');
+ el('reportCost').innerHTML=[reportRow('已售商品成本',fmtC(a.cogs)),reportRow('包裝材料',fmtC(a.packaging)),reportRow('物流費用',fmtC(a.shipping)),reportRow('金流手續費',fmtC(a.payment)),reportRow('其他支出',fmtC(a.other)),reportRow('成本與支出合計',fmtC(a.totalCost)),reportRow('另列：商品進貨付款',fmtC(a.inventorySpend)),reportRow('支出紀錄原始總額',fmtC(a.recordedSpend))].join('');
+ el('reportChannel').innerHTML=a.channels.map(([name,value])=>reportRow(name,fmtC(value))).join('')||'<p class="empty">尚無有效訂單</p>';
+ const buckets=trendBuckets(a),max=Math.max(1,...buckets.map(x=>x.amount));
+ el('reportTrend').innerHTML='<div class="report-trend" aria-label="銷售趨勢">'+buckets.map(x=>'<div class="report-day" title="'+esc(x.date+(x.end!==x.date?' ～ '+x.end:'')+' '+fmtC(x.amount))+'"><div class="bar-area"><div class="bar '+(x.amount===0?'zero':'')+'" style="height:'+Math.max(2,Math.round(120*x.amount/max))+'px"></div></div><span>'+esc(x.date.slice(5).replace('-','/'))+'</span></div>').join('')+'</div><details><summary class="notice">查看各期金額</summary>'+buckets.map(x=>reportRow(x.date+(x.end!==x.date?' ～ '+x.end:''),fmtC(x.amount))).join('')+'</details>';
+ const maxUnits=Math.max(1,...a.ranked.map(x=>x.units));
+ el('reportRank').innerHTML=a.ranked.map(x=>'<div class="report-rank"><div class="order-card-head"><strong>'+esc(x.name)+'</strong><strong>'+esc(x.units)+' 件</strong></div><p>銷售額 '+esc(fmtC(x.revenue))+'｜商品毛利 '+esc(fmtC(x.margin))+'（未扣營運支出）</p><div class="report-track"><i style="width:'+Math.round(100*x.units/maxUnits)+'%"></i></div></div>').join('')||'<p class="empty">有有效訂單商品明細後會出現排行</p>';
+ el('reportInsights').innerHTML=buildInsights(a).map(t=>'<div class="insight">'+esc(t)+'</div>').join('');
+ el('aiReportText').value='';el('aiReportText').classList.add('hidden');el('aiFeedback').textContent='';
+}
+function aiPrompt(a){
+ const payload={期間:a.range,有效訂單商品金額:a.revenue/100,已付款商品金額:a.paid/100,未付款商品金額:a.unpaid/100,已售成本:a.cogs/100,包材:a.packaging/100,物流:a.shipping/100,金流:a.payment/100,其他支出:a.other/100,預估淨利:a.profit===null?null:a.profit/100,另列進貨付款:a.inventorySpend/100,有效訂單:a.orderCount,商品件數:a.units,明細待核對:a.missing,可能未填費用訂單:a.costsUnconfirmed,零成本明細:a.zeroCost,商品排行:a.ranked.map(x=>({商品:x.name,件數:x.units,銷售額:x.revenue/100,商品毛利:x.margin/100})),通路:a.channels.map(([name,n])=>({通路:name,金額:n/100})),趨勢:trendBuckets(a).map(x=>({始:x.date,迄:x.end,金額:x.amount/100})),庫存摘要:variants.filter(v=>products.some(p=>p.id===v.product_id&&p.status==='active')).map(v=>({商品:productName(v.product_id),現貨:v.stock_quantity,預購剩餘:v.preorder_quota,成本:Number(v.cost_price),售價:Number(v.selling_price)}))};
+ return '請以繁體中文分析我的服飾品牌 CUTIFITS 以下營運彙總資料（NT$）。請區分未付款訂單與已付款商品金額；淨利是按已登記成本與支出的預估，並非現金流。若資料量不足或費用未填，明確說明，不要編造。提供三項優先行動、補貨及定價建議、利潤與費用分析。不要建議未經核對的自動修改。資料：\n'+JSON.stringify(payload,null,2);
+}
+el('reportPeriod').addEventListener('change',renderAnalytics);
+el('reportRefresh').addEventListener('click',async()=>{const b=el('reportRefresh');b.disabled=true;try{await refreshAll();}finally{b.disabled=false;}});
+el('copyReport').addEventListener('click',async()=>{
+ const t=el('aiReportText'),f=el('aiFeedback');t.value=aiPrompt(calculateReport(reportRange(el('reportPeriod').value)));
+ try{await navigator.clipboard.writeText(t.value);f.textContent='已複製。開啟 ChatGPT，貼上資料即可請 AI 分析。';}
+ catch(e){t.classList.remove('hidden');t.focus();t.select();f.textContent='請長按上方資料並複製，再貼到 ChatGPT。';}
+});
+el('openAI').addEventListener('click',()=>window.open('https://chatgpt.com/','_blank','noopener,noreferrer'));
+function renderExpenses(){
+ const select=el('expenseOrder'),old=select.value;
+ select.innerHTML='<option value="">不關聯訂單</option>'+[...orders].sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at))).map(o=>'<option value="'+esc(o.id)+'">'+esc(o.order_number)+'｜'+esc(orderStatusLabels[o.order_status]||o.order_status)+'</option>').join('');
+ if(orders.some(o=>o.id===old))select.value=old;
+ if(!el('expenseDate').value)el('expenseDate').value=taipeiDate();
+ const holder=el('expenseList');
+ holder.innerHTML=expenses.length?'<table><thead><tr><th>日期</th><th>分類</th><th>項目</th><th>金額</th><th>關聯訂單</th></tr></thead><tbody>'+[...expenses].sort((a,b)=>String(b.expense_date).localeCompare(String(a.expense_date))).map(x=>'<tr><td>'+esc(x.expense_date)+'</td><td>'+esc(expenseLabels[x.category]||x.category)+'</td><td>'+esc(x.description)+'</td><td>'+esc(nt(x.amount))+'</td><td>'+esc(orders.find(o=>o.id===x.order_id)?.order_number||'—')+'</td></tr>').join('')+'</tbody></table>':'<p class="empty">目前沒有支出紀錄</p>';
+}
+let expenseBusy=false;
+const validMoney=n=>Number.isFinite(n)&&n>=0&&n<=9999999999.99&&Math.abs(n*100-Math.round(n*100))<.001;
+el('expenseSave').addEventListener('click',async()=>{
+ if(expenseBusy||!db)return;
+ const category=el('expenseCategory').value,expense_date=el('expenseDate').value,amount=Number(el('expenseAmount').value),description=el('expenseDescription').value.trim(),order_id=el('expenseOrder').value||null,f=el('expenseFeedback');
+ if(!Object.hasOwn(expenseLabels,category)||!description||!validMoney(amount)||amount<=0||!expense_date||expense_date>taipeiDate()){f.textContent='請填寫項目、有效金額及不晚於今日的日期。';return;}
+ const o=orders.find(o=>o.id===order_id);
+ if(o&&validOrder(o)&&((category==='shipping'&&cents(o.shipping_fee)>0)||(category==='payment_fee'&&cents(o.payment_fee)>0))){f.textContent='此訂單已登記同類費用，請至訂單管理補填或更正，避免重複。';return;}
+ if(order_id&&!o){f.textContent='找不到關聯訂單，請重新整理。';return;}
+ expenseBusy=true;el('expenseSave').disabled=true;f.textContent='儲存中…';
+ try{const {error}=await db.from('expenses').insert({category,expense_date,amount,description,order_id});if(error)throw error;el('expenseAmount').value='';el('expenseDescription').value='';el('expenseOrder').value='';await refreshAll();f.textContent='支出已儲存。';}
+ catch(err){f.textContent='儲存失敗：'+err.message+'，若網路中斷請先重新整理確認。';}
+ finally{expenseBusy=false;el('expenseSave').disabled=false;}
+});
+async function editOrderFees(id){
+ const o=orders.find(o=>o.id===id);if(!o||orderBusy)return;
+ const a=prompt('實際物流費用（非買家支付運費）',o.shipping_fee);if(a===null)return;
+ const b=prompt('實際金流手續費',o.payment_fee);if(b===null)return;
+ const shipping_fee=Number(a),payment_fee=Number(b);
+ if(!a.trim()||!b.trim()||!validMoney(shipping_fee)||!validMoney(payment_fee)){alert('請填非負金額，最多兩位小數');return;}
+ if(!confirm('更新此訂單物流及金流費用，不會變更售價、訂單狀態或庫存。'))return;
+ orderBusy=true;
+ try{const {data,error}=await db.from('orders').update({shipping_fee,payment_fee}).eq('id',id).eq('shipping_fee',o.shipping_fee).eq('payment_fee',o.payment_fee).eq('order_status',o.order_status).eq('payment_status',o.payment_status).select('id');if(error)throw error;if(!data?.length)throw Error('訂單已變更，請重新整理後再試');await refreshAll();}
+ catch(err){alert('費用更新失敗：'+err.message);}
+ finally{orderBusy=false;}
+}
 function renderProcurement(){
  const active=orderItems.filter(i=>i.fulfillment_type==='preorder'&&orders.some(o=>o.id===i.order_id&&['pending','paid'].includes(o.order_status)));
  const outstanding=active.reduce((n,i)=>n+Number(i.quantity)-Number(i.received_quantity),0);
