@@ -1,164 +1,745 @@
-<!doctype html>
+<!DOCTYPE html>
+
 <html lang="zh-Hant">
+
 <head>
-<meta charset="utf-8">
+
+<meta charset="UTF-8">
+
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#111111">
-<title>CUTIFITS｜Store Management</title>
+
+<title>CUTIFITS ADMIN</title>
+
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
 <style>
-:root{--bg:#f4f4f2;--card:#fff;--ink:#171717;--muted:#777;--line:#e7e7e4;--soft:#efefed}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Noto Sans TC",Arial,sans-serif}
-button,input,select,textarea{font:inherit}button{cursor:pointer;border:0;border-radius:12px;padding:12px 16px;background:#171717;color:white;font-weight:650}
-button.secondary{background:#eee;color:#222}button.danger{background:#fff0f0;color:#a22}button:disabled{opacity:.45}
-.wrap{max-width:1100px;margin:auto;padding:22px}.brand{display:flex;justify-content:space-between;align-items:center;margin-bottom:24px}.logo{font-size:25px;font-weight:900;letter-spacing:3px}.sub{font-size:11px;letter-spacing:3px;color:#888;margin-top:4px}
-.panel,.stat,.section{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:20px;margin-bottom:16px}
-h1{font-size:26px;margin:0 0 8px}h2{font-size:18px;margin:0 0 16px}p{color:var(--muted);line-height:1.6}
-label{display:block;font-size:13px;font-weight:650;color:#555;margin:12px 0 6px}
-input,select,textarea{width:100%;border:1px solid #ddd;border-radius:11px;padding:13px;background:#fff;color:#171717;min-width:0}
-textarea{min-height:80px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:16px 0}.stat{margin:0;padding:16px}.stat small{color:#888}.stat strong{display:block;font-size:25px;margin-top:7px}
-.nav{display:flex;gap:8px;overflow:auto;padding-bottom:12px}.nav button{white-space:nowrap;background:#e9e9e6;color:#333}.nav button.active{background:#171717;color:white}
-.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:560px}th,td{text-align:left;padding:12px 9px;border-bottom:1px solid var(--line);font-size:14px}th{color:#888;font-size:12px}
-.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.row>*{flex:1}.row button{flex:0 0 auto}.muted{color:#888;font-size:13px}.hidden{display:none!important}.notice{padding:12px;border-radius:12px;background:#f0f0ed;color:#555;font-size:13px;margin-top:12px}.error{color:#a22}.success{color:#267447}.right{margin-left:auto}
-@media(max-width:650px){.wrap{padding:15px}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.grid{grid-template-columns:1fr}.panel,.section{padding:16px}.brand{align-items:flex-start}}
+
+:root{--bg:#f5f5f5;--white:#fff;--black:#171717;--gray:#777;--line:#e8e8e8}
+
+*{box-sizing:border-box}
+
+body{margin:0;background:var(--bg);color:var(--black);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+
+button,input,select,textarea{font:inherit}
+
+button{cursor:pointer}
+
+header{background:#171717;color:white;padding:20px 22px;display:flex;justify-content:space-between;align-items:center}
+
+.logo{font-size:20px;font-weight:800;letter-spacing:3px}
+
+header small{color:#aaa;letter-spacing:2px}
+
+#app{display:none}
+
+nav{display:flex;gap:8px;padding:14px;overflow-x:auto;background:white;border-bottom:1px solid var(--line)}
+
+nav button{border:0;background:#f1f1f1;padding:11px 16px;border-radius:7px;white-space:nowrap;color:#444}
+
+nav button.active{background:#171717;color:white}
+
+main{max-width:1100px;margin:auto;padding:22px 16px 60px}
+
+h2{font-size:22px;margin:0 0 18px}
+
+h3{font-size:16px;margin:0 0 14px}
+
+.card{background:white;border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:16px}
+
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px}
+
+.stat{background:white;border:1px solid var(--line);border-radius:10px;padding:15px}
+
+.stat span{font-size:12px;color:#888}
+
+.stat strong{display:block;font-size:23px;margin-top:8px}
+
+input,select,textarea{width:100%;padding:12px;border:1px solid #ddd;border-radius:7px;background:white;margin:5px 0 12px;min-width:0}
+
+label{font-size:13px;color:#555}
+
+button.primary{background:#171717;color:white;border:0;border-radius:7px;padding:12px 18px}
+
+button.secondary{background:#eee;color:#222;border:0;border-radius:7px;padding:10px 14px}
+
+button.danger{background:#fff0f0;color:#b22;border:0;border-radius:7px;padding:8px 12px}
+
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+
+.table-wrap{overflow-x:auto}
+
+table{border-collapse:collapse;width:100%;min-width:550px;font-size:13px}
+
+th,td{text-align:left;padding:12px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+
+th{color:#888;font-weight:500}
+
+.empty{color:#999;text-align:center;padding:25px}
+
+.notice{font-size:13px;color:#777;line-height:1.7}
+
+.hidden{display:none!important}
+
+#login{max-width:420px;margin:50px auto;padding:20px}
+
+#login h2{letter-spacing:2px}
+
+#message{font-size:13px;color:#a33;margin-top:10px;white-space:pre-wrap}
+
+@media(max-width:600px){main{padding:16px 12px 40px}.grid{grid-template-columns:1fr}.stats{gap:7px}.stat{padding:12px}.stat strong{font-size:19px}header{padding:17px}}
+
 </style>
+
 </head>
+
 <body>
-<div class="wrap">
-<header class="brand"><div><div class="logo">CUTIFITS</div><div class="sub">STORE MANAGEMENT</div></div><div id="userArea" class="muted"></div></header>
 
-<section id="setup" class="panel">
-<h1>連接你的管理後台</h1>
-<p>輸入 Supabase 專案網址與 Publishable key。這是前端公開金鑰；請勿輸入 Secret 或 service_role key。</p>
-<label>Supabase Project URL</label><input id="projectUrl" placeholder="https://xxxx.supabase.co" autocomplete="url">
-<label>Publishable key</label><input id="publishKey" placeholder="sb_publishable_..." autocomplete="off">
-<div class="row" style="margin-top:14px"><button id="connectBtn">連接資料庫</button><button class="secondary" id="clearConfig">清除設定</button></div>
-<div id="setupMsg" class="notice">網址請填基本網址，不要加上 /rest/v1/。設定會儲存在這台裝置的瀏覽器中。</div>
+<header>
+
+  <div>
+
+    <div class="logo">CUTIFITS</div>
+
+    <small>ADMIN SYSTEM</small>
+
+  </div>
+
+  <button id="logoutBtn" class="secondary hidden" onclick="logout()">登出</button>
+
+</header>
+
+<section id="login" class="card">
+
+  <h2>CUTIFITS ADMIN</h2>
+
+  <p class="notice">請先設定 Supabase 連線資料，再登入管理後台。</p>
+
+  <label>Supabase Project URL</label>
+
+  <input id="projectUrl" value="https://unpimdinjrbvtuyzosor.supabase.co" placeholder="https://xxxx.supabase.co">
+
+  <label>Supabase Publishable Key</label>
+
+  <input id="publicKey" placeholder="貼上 sb_publishable_ 開頭的公開金鑰">
+
+  <button class="secondary" style="width:100%;margin-bottom:18px" onclick="connect()">儲存連線設定</button>
+
+  <hr style="border:0;border-top:1px solid #eee;margin:15px 0">
+
+  <label>登入 Email</label>
+
+  <input id="email" type="email" placeholder="你的管理員 Email">
+
+  <label>登入密碼</label>
+
+  <input id="password" type="password" placeholder="Supabase 帳號密碼">
+
+  <button class="primary" style="width:100%" onclick="login()">登入後台</button>
+
+  <div id="message"></div>
+
 </section>
 
-<section id="login" class="panel hidden">
-<h1>管理員登入</h1><p>使用你在 Supabase Authentication 建立的管理員 Email 與密碼。</p>
-<label>Email</label><input id="email" type="email" autocomplete="username" placeholder="你的管理員 Email">
-<label>密碼</label><input id="password" type="password" autocomplete="current-password" placeholder="密碼">
-<div class="row" style="margin-top:14px"><button id="loginBtn">登入</button><button class="secondary" id="backSetup">修改資料庫設定</button></div>
-<div id="loginMsg" class="notice"></div>
-</section>
+<div id="app">
 
-<main id="app" class="hidden">
-<div class="row" style="margin-bottom:12px"><div><h1>營運總覽</h1><div class="muted">你的 CUTIFITS 雲端管理後台</div></div><button class="secondary right" id="logoutBtn">登出</button></div>
-<div class="stats">
-<div class="stat"><small>商品款式</small><strong id="productCount">—</strong></div>
-<div class="stat"><small>SKU 庫存數</small><strong id="stockCount">—</strong></div>
-<div class="stat"><small>訂單筆數</small><strong id="orderCount">—</strong></div>
-<div class="stat"><small>低庫存 SKU</small><strong id="lowCount">—</strong></div>
+  <nav>
+
+    <button class="active" onclick="showPage('home',this)">總覽</button>
+
+    <button onclick="showPage('products',this)">商品管理</button>
+
+    <button onclick="showPage('variants',this)">SKU／庫存</button>
+
+    <button onclick="showPage('orders',this)">訂單管理</button>
+
+    <button onclick="showPage('expenses',this)">支出紀錄</button>
+
+  </nav>
+
+  <main>
+
+    <section id="home" class="page">
+
+      <h2>營運總覽</h2>
+
+      <div class="stats">
+
+        <div class="stat"><span>商品數量</span><strong id="statProducts">—</strong></div>
+
+        <div class="stat"><span>SKU 數量</span><strong id="statVariants">—</strong></div>
+
+        <div class="stat"><span>訂單數量</span><strong id="statOrders">—</strong></div>
+
+      </div>
+
+      <div class="card">
+
+        <h3>庫存提醒</h3>
+
+        <div id="lowStock" class="notice">載入中…</div>
+
+      </div>
+
+      <div class="card">
+
+        <h3>最近訂單</h3>
+
+        <div id="recentOrders" class="notice">載入中…</div>
+
+      </div>
+
+    </section>
+
+    <section id="products" class="page hidden">
+
+      <h2>商品管理</h2>
+
+      <div class="card">
+
+        <h3>新增商品</h3>
+
+        <label>商品名稱</label>
+
+        <input id="productName" placeholder="例如：灰色閃鑽彎刀棉褲">
+
+        <label>商品分類</label>
+
+        <input id="productCategory" placeholder="例如：褲子、上衣、外套">
+
+        <button class="primary" onclick="addProduct()">新增商品</button>
+
+      </div>
+
+      <div class="card">
+
+        <h3>商品清單</h3>
+
+        <div id="productList" class="table-wrap">載入中…</div>
+
+      </div>
+
+    </section>
+
+    <section id="variants" class="page hidden">
+
+      <h2>SKU／庫存管理</h2>
+
+      <div class="card">
+
+        <h3>新增 SKU</h3>
+
+        <label>選擇商品</label>
+
+        <select id="variantProduct"></select>
+
+        <div class="grid">
+
+          <div><label>顏色</label><input id="variantColor" placeholder="黑色"></div>
+
+          <div><label>尺寸</label><input id="variantSize" placeholder="F / S / M / L"></div>
+
+          <div><label>進貨成本</label><input id="variantCost" type="number" min="0" placeholder="0"></div>
+
+          <div><label>售價</label><input id="variantPrice" type="number" min="0" placeholder="0"></div>
+
+          <div><label>初始庫存</label><input id="variantStock" type="number" min="0" placeholder="0"></div>
+
+          <div><label>低庫存提醒數量</label><input id="variantThreshold" type="number" min="0" value="2"></div>
+
+        </div>
+
+        <button class="primary" onclick="addVariant()">新增 SKU</button>
+
+      </div>
+
+      <div class="card">
+
+        <h3>庫存清單</h3>
+
+        <div id="variantList" class="table-wrap">載入中…</div>
+
+      </div>
+
+    </section>
+
+    <section id="orders" class="page hidden">
+
+      <h2>訂單管理</h2>
+
+      <div class="card">
+
+        <h3>新增訂單紀錄</h3>
+
+        <label>訂單編號</label>
+
+        <input id="orderNumber" placeholder="例如：CF20261229001">
+
+        <div class="grid">
+
+          <div><label>銷售通路</label>
+
+            <select id="orderChannel">
+
+              <option value="WACA">WACA</option>
+
+              <option value="Instagram">Instagram</option>
+
+              <option value="賣貨便">賣貨便</option>
+
+              <option value="其他">其他</option>
+
+            </select>
+
+          </div>
+
+          <div><label>訂單狀態</label>
+
+            <select id="orderStatus">
+
+              <option value="待處理">待處理</option>
+
+              <option value="處理中">處理中</option>
+
+              <option value="已出貨">已出貨</option>
+
+              <option value="已完成">已完成</option>
+
+              <option value="已取消">已取消</option>
+
+            </select>
+
+          </div>
+
+          <div><label>付款狀態</label>
+
+            <select id="paymentStatus">
+
+              <option value="未付款">未付款</option>
+
+              <option value="已付款">已付款</option>
+
+              <option value="已退款">已退款</option>
+
+            </select>
+
+          </div>
+
+          <div><label>訂單金額</label><input id="orderAmount" type="number" min="0" placeholder="0"></div>
+
+          <div><label>運費</label><input id="shippingFee" type="number" min="0" value="0"></div>
+
+          <div><label>付款手續費</label><input id="paymentFee" type="number" min="0" value="0"></div>
+
+        </div>
+
+        <label>顧客姓名</label>
+
+        <input id="customerName" placeholder="顧客姓名">
+
+        <label>顧客電話</label>
+
+        <input id="customerPhone" placeholder="顧客電話">
+
+        <label>備註</label>
+
+        <textarea id="orderNotes" rows="2" placeholder="訂單備註"></textarea>
+
+        <button class="primary" onclick="addOrder()">新增訂單</button>
+
+        <p class="notice">目前此功能只建立訂單紀錄，不會自動建立訂單商品明細或扣除庫存。</p>
+
+      </div>
+
+      <div class="card">
+
+        <h3>訂單清單</h3>
+
+        <div id="orderList" class="table-wrap">載入中…</div>
+
+      </div>
+
+    </section>
+
+    <section id="expenses" class="page hidden">
+
+      <h2>支出紀錄</h2>
+
+      <div class="card">
+
+        <h3>支出資料</h3>
+
+        <div id="expenseList" class="table-wrap">載入中…</div>
+
+        <p class="notice">此頁先讀取資料庫既有的 expenses 紀錄。新增支出功能待確認資料表欄位後再接上，避免寫入錯誤。</p>
+
+      </div>
+
+    </section>
+
+  </main>
+
 </div>
-<nav class="nav">
-<button class="active" data-tab="products">商品與 SKU</button><button data-tab="orders">訂單</button><button data-tab="expenses">支出紀錄</button><button data-tab="stock">庫存異動</button>
-</nav>
 
-<section id="tab-products" class="section">
-<h2>新增商品</h2>
-<div class="grid">
-<div><label>商品名稱 *</label><input id="pName" placeholder="例如：短版排扣外套"></div>
-<div><label>商品分類</label><input id="pCategory" placeholder="上衣／褲子／外套"></div>
-</div>
-<label>商品備註</label><input id="pNote" placeholder="選填">
-<div class="row" style="margin-top:12px"><button id="addProduct">新增商品</button></div>
-<div class="notice">新增商品後，可在下方替該商品建立顏色／尺寸 SKU，並設定成本、售價與庫存。</div>
-<h2 style="margin-top:24px">商品清單</h2><div class="tablewrap"><table><thead><tr><th>商品</th><th>分類</th><th>建立時間</th><th></th></tr></thead><tbody id="productsBody"></tbody></table></div>
-</section>
-
-<section id="tab-variants" class="section hidden">
-<h2>新增 SKU／庫存</h2>
-<label>所屬商品 *</label><select id="vProduct"></select>
-<div class="grid"><div><label>顏色</label><input id="vColor" placeholder="黑色"></div><div><label>尺寸</label><input id="vSize" placeholder="F / S / M / L"></div>
-<div><label>SKU 編號</label><input id="vSku" placeholder="可自行填寫"></div><div><label>成本（元）</label><input id="vCost" type="number" min="0" placeholder="280"></div>
-<div><label>售價（元）</label><input id="vPrice" type="number" min="0" placeholder="550"></div><div><label>目前庫存</label><input id="vStock" type="number" min="0" value="0"></div>
-<div><label>低庫存提醒門檻</label><input id="vThreshold" type="number" min="0" value="2"></div></div>
-<div class="row" style="margin-top:12px"><button id="addVariant">新增 SKU</button></div>
-<h2 style="margin-top:24px">SKU 庫存表</h2><div class="tablewrap"><table><thead><tr><th>SKU</th><th>商品</th><th>顏色／尺寸</th><th>成本</th><th>售價</th><th>庫存</th><th></th></tr></thead><tbody id="variantsBody"></tbody></table></div>
-</section>
-
-<section id="tab-orders" class="section hidden">
-<h2>新增訂單</h2>
-<div class="grid"><div><label>訂單編號 *</label><input id="oNumber" placeholder="CF-20261229-001"></div><div><label>銷售渠道</label><select id="oChannel"><option>官網</option><option>Instagram</option><option>賣貨便</option><option>其他</option></select></div>
-<div><label>客戶名稱</label><input id="oCustomer" placeholder="選填"></div><div><label>訂單金額（元）</label><input id="oTotal" type="number" min="0" value="0"></div>
-<div><label>運費（元）</label><input id="oShipping" type="number" min="0" value="0"></div><div><label>金流手續費（元）</label><input id="oFee" type="number" min="0" value="0"></div>
-<div><label>訂單狀態</label><select id="oStatus"><option>待出貨</option><option>已出貨</option><option>已完成</option><option>已取消</option></select></div><div><label>付款狀態</label><select id="oPayment"><option>未付款</option><option>已付款</option><option>退款</option></select></div></div>
-<label>備註</label><input id="oNotes" placeholder="選填">
-<div class="row" style="margin-top:12px"><button id="addOrder">新增訂單</button></div>
-<div class="notice">目前先建立訂單主檔；此版本不會自動扣 SKU 庫存，也不會自動同步 WACA、Instagram 或賣貨便訂單。請先人工核對庫存。</div>
-<h2 style="margin-top:24px">訂單清單</h2><div class="tablewrap"><table><thead><tr><th>訂單編號</th><th>渠道</th><th>金額</th><th>狀態</th><th>日期</th></tr></thead><tbody id="ordersBody"></tbody></table></div>
-</section>
-
-<section id="tab-expenses" class="section hidden">
-<h2>新增支出</h2>
-<div class="grid"><div><label>支出項目 *</label><input id="eName" placeholder="包材／進貨／物流"></div><div><label>金額（元） *</label><input id="eAmount" type="number" min="0" placeholder="100"></div><div><label>支出分類</label><select id="eCategory"><option>商品成本</option><option>包裝耗材</option><option>物流運費</option><option>平台／金流手續費</option><option>其他</option></select></div><div><label>日期</label><input id="eDate" type="date"></div></div>
-<div class="row" style="margin-top:12px"><button id="addExpense">新增支出</button></div>
-<h2 style="margin-top:24px">支出清單</h2><div class="tablewrap"><table><thead><tr><th>項目</th><th>分類</th><th>金額</th><th>日期</th></tr></thead><tbody id="expensesBody"></tbody></table></div>
-</section>
-
-<section id="tab-stock" class="section hidden">
-<h2>庫存異動紀錄</h2><div class="tablewrap"><table><thead><tr><th>SKU ID</th><th>異動數量</th><th>原因</th><th>日期</th></tr></thead><tbody id="stockBody"></tbody></table></div>
-</section>
-<div id="appMsg" class="notice">資料會儲存在你的 Supabase 專案中。請勿在公用裝置保持登入。</div>
-</main>
-</div>
 <script>
-let sb=null, products=[], variants=[], orders=[], expenses=[];
-const $=id=>document.getElementById(id);
-const msg=(id,text,kind='')=>{$(id).textContent=text;$(id).className='notice '+kind};
-const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const money=n=>'NT$ '+Number(n||0).toLocaleString('zh-TW');
-function show(which){['setup','login','app'].forEach(x=>$(x).classList.toggle('hidden',x!==which))}
-function config(){return {url:localStorage.getItem('cf_url')||'',key:localStorage.getItem('cf_key')||''}}
-async function connect(){
- const url=$('projectUrl').value.trim().replace(/\/+$/,''); const key=$('publishKey').value.trim();
- if(!/^https:\/\/[^/]+\.supabase\.co$/.test(url)||!key){msg('setupMsg','請確認網址是 https://專案代碼.supabase.co，並填入 Publishable key。','error');return}
- localStorage.setItem('cf_url',url);localStorage.setItem('cf_key',key);
- try{sb=window.supabase.createClient(url,key);show('login');msg('loginMsg','資料庫設定完成，請登入。','success')}
- catch(e){msg('setupMsg','連線設定失敗：'+e.message,'error')}
+
+let db = null;
+
+let products = [];
+
+let variants = [];
+
+let orders = [];
+
+let expenses = [];
+
+function msg(t){document.getElementById('message').textContent=t}
+
+function connect(){
+
+  const url=document.getElementById('projectUrl').value.trim();
+
+  const key=document.getElementById('publicKey').value.trim();
+
+  if(!url||!key){msg('請填寫 Project URL 和 Publishable Key');return}
+
+  if(!window.supabase){msg('Supabase 程式載入失敗，請檢查網路');return}
+
+  localStorage.setItem('cf_url',url);
+
+  localStorage.setItem('cf_key',key);
+
+  db=window.supabase.createClient(url,key);
+
+  msg('連線設定已儲存，請登入。');
+
 }
+
+function initConnection(){
+
+  const url=localStorage.getItem('cf_url');
+
+  const key=localStorage.getItem('cf_key');
+
+  if(url)document.getElementById('projectUrl').value=url;
+
+  if(key)document.getElementById('publicKey').value=key;
+
+  if(url&&key)db=window.supabase.createClient(url,key);
+
+}
+
 async function login(){
- msg('loginMsg','正在登入…');const {data,error}=await sb.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});
- if(error){msg('loginMsg','登入失敗：'+error.message,'error');return}
- $('userArea').textContent=data.user.email||'管理員';show('app');await loadAll();
+
+  if(!db){connect();if(!db)return}
+
+  const email=document.getElementById('email').value.trim();
+
+  const password=document.getElementById('password').value;
+
+  if(!email||!password){msg('請輸入 Email 和密碼');return}
+
+  msg('登入中…');
+
+  const {error}=await db.auth.signInWithPassword({email,password});
+
+  if(error){msg('登入失敗：'+error.message);return}
+
+  msg('');
+
+  await startApp();
+
 }
-async function logout(){await sb.auth.signOut();show('login');$('userArea').textContent=''}
-async function fetchTable(table){const {data,error}=await sb.from(table).select('*').order('created_at',{ascending:false});if(error)throw new Error(table+'：'+error.message);return data||[]}
-async function loadAll(){
- try{
- [products,variants,orders,expenses]=await Promise.all([fetchTable('products'),fetchTable('product_variants'),fetchTable('orders'),fetchTable('expenses')]);
- let stock=[];try{stock=await fetchTable('stock_movements')}catch(e){$('appMsg').textContent='庫存異動表暫時讀取不到：'+e.message}
- $('productCount').textContent=products.length;$('stockCount').textContent=variants.reduce((a,v)=>a+Number(v.stock_quantity||0),0);
- $('orderCount').textContent=orders.length;$('lowCount').textContent=variants.filter(v=>Number(v.stock_quantity||0)<=Number(v.low_stock_threshold||0)).length;
- renderProducts();renderVariants();renderOrders();renderExpenses();renderStock(stock);
- }catch(e){msg('appMsg','讀取資料失敗：'+e.message+'。請確認資料表名稱、欄位及 RLS 權限。','error')}
+
+async function startApp(){
+
+  document.getElementById('login').classList.add('hidden');
+
+  document.getElementById('app').style.display='block';
+
+  document.getElementById('logoutBtn').classList.remove('hidden');
+
+  await refreshAll();
+
 }
+
+async function logout(){
+
+  if(db)await db.auth.signOut();
+
+  document.getElementById('app').style.display='none';
+
+  document.getElementById('login').classList.remove('hidden');
+
+  document.getElementById('logoutBtn').classList.add('hidden');
+
+}
+
+async function getTable(name){
+
+  const {data,error}=await db.from(name).select('*');
+
+  if(error)throw new Error(name+'：'+error.message);
+
+  return data||[];
+
+}
+
+async function refreshAll(){
+
+  try{
+
+    [products,variants,orders,expenses]=await Promise.all([
+
+      getTable('products'),getTable('product_variants'),
+
+      getTable('orders'),getTable('expenses')
+
+    ]);
+
+    renderAll();
+
+  }catch(e){alert('讀取資料失敗：'+e.message)}
+
+}
+
+function renderAll(){
+
+  document.getElementById('statProducts').textContent=products.length;
+
+  document.getElementById('statVariants').textContent=variants.length;
+
+  document.getElementById('statOrders').textContent=orders.length;
+
+  renderProducts();renderVariants();renderOrders();renderExpenses();renderHome();
+
+}
+
+function esc(v){
+
+  return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+}
+
 function renderProducts(){
- $('productsBody').innerHTML=products.map(p=>`<tr><td>${esc(p.name)}</td><td>${esc(p.category||'—')}</td><td>${p.created_at?new Date(p.created_at).toLocaleDateString('zh-TW'):'—'}</td><td><button class="secondary" onclick="chooseProduct('${p.id}')">新增 SKU</button></td></tr>`).join('')||'<tr><td colspan="4">尚無商品</td></tr>';
- $('vProduct').innerHTML=products.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');
+
+  const el=document.getElementById('productList');
+
+  if(!products.length){el.innerHTML='<div class="empty">目前沒有商品</div>';return}
+
+  el.innerHTML='<table><thead><tr><th>商品名稱</th><th>分類</th><th>操作</th></tr></thead><tbody>'+
+
+    products.map(p=>`<tr><td>${esc(p.product_name)}</td><td>${esc(p.category)}</td><td><button class="danger" onclick="deleteProduct('${p.id}')">刪除</button></td></tr>`).join('')+
+
+    '</tbody></table>';
+
+  document.getElementById('variantProduct').innerHTML=products.map(p=>`<option value="${esc(p.id)}">${esc(p.product_name)}</option>`).join('');
+
 }
-function chooseProduct(id){$('vProduct').value=id;switchTab('variants')}
+
+async function addProduct(){
+
+  const name=document.getElementById('productName').value.trim();
+
+  const category=document.getElementById('productCategory').value.trim();
+
+  if(!name){alert('請輸入商品名稱');return}
+
+  const {error}=await db.from('products').insert({product_name:name,category:category||null});
+
+  if(error){alert('新增失敗：'+error.message);return}
+
+  document.getElementById('productName').value='';
+
+  document.getElementById('productCategory').value='';
+
+  await refreshAll();
+
+}
+
+async function deleteProduct(id){
+
+  if(!confirm('確定刪除這項商品？若商品已有 SKU，可能會因關聯限制而無法刪除。'))return;
+
+  const {error}=await db.from('products').delete().eq('id',id);
+
+  if(error){alert('刪除失敗：'+error.message);return}
+
+  await refreshAll();
+
+}
+
+function productName(id){return products.find(p=>p.id===id)?.product_name||'—'}
+
 function renderVariants(){
- $('variantsBody').innerHTML=variants.map(v=>{let p=products.find(x=>x.id===v.product_id);return `<tr><td>${esc(v.sku||'—')}</td><td>${esc(p?.name||'—')}</td><td>${esc(v.color||'—')} / ${esc(v.size||'—')}</td><td>${money(v.cost_price)}</td><td>${money(v.selling_price)}</td><td>${v.stock_quantity}</td><td><button class="secondary" onclick="adjustStock('${v.id}')">調整</button></td></tr>`}).join('')||'<tr><td colspan="7">尚無 SKU</td></tr>';
+
+  const el=document.getElementById('variantList');
+
+  if(!variants.length){el.innerHTML='<div class="empty">目前沒有 SKU</div>';return}
+
+  el.innerHTML='<table><thead><tr><th>商品</th><th>SKU</th><th>顏色／尺寸</th><th>成本</th><th>售價</th><th>庫存</th><th>操作</th></tr></thead><tbody>'+
+
+  variants.map(v=>`<tr><td>${esc(productName(v.product_id))}</td><td>${esc(v.sku)}</td><td>${esc(v.color)}／${esc(v.size)}</td><td>${esc(v.cost_price)}</td><td>${esc(v.selling_price)}</td><td>${esc(v.stock_quantity)}</td><td><button class="secondary" onclick="changeStock('${v.id}',${Number(v.stock_quantity)||0})">調整</button></td></tr>`).join('')+
+
+  '</tbody></table>';
+
 }
-function renderOrders(){$('ordersBody').innerHTML=orders.map(o=>`<tr><td>${esc(o.order_number)}</td><td>${esc(o.channel)}</td><td>${money(o.total_amount)}</td><td>${esc(o.order_status)}</td><td>${o.created_at?new Date(o.created_at).toLocaleDateString('zh-TW'):'—'}</td></tr>`).join('')||'<tr><td colspan="5">尚無訂單</td></tr>'}
-function renderExpenses(){$('expensesBody').innerHTML=expenses.map(e=>`<tr><td>${esc(e.title||e.name||'—')}</td><td>${esc(e.category||'—')}</td><td>${money(e.amount)}</td><td>${esc(e.expense_date||e.created_at?.slice(0,10)||'—')}</td></tr>`).join('')||'<tr><td colspan="4">尚無支出</td></tr>'}
-function renderStock(rows){$('stockBody').innerHTML=rows.map(s=>`<tr><td>${esc(s.variant_id||s.product_variant_id||'—')}</td><td>${esc(s.quantity_change??s.quantity??'—')}</td><td>${esc(s.reason||'—')}</td><td>${s.created_at?new Date(s.created_at).toLocaleDateString('zh-TW'):'—'}</td></tr>`).join('')||'<tr><td colspan="4">尚無異動紀錄</td></tr>'}
-async function insert(table,row){const {error}=await sb.from(table).insert(row);if(error)throw error;await loadAll();msg('appMsg','已成功儲存。','success')}
-async function addProduct(){let name=$('pName').value.trim();if(!name){msg('appMsg','請先填商品名稱。','error');return}try{await insert('products',{name,category:$('pCategory').value.trim()||null,description:$('pNote').value.trim()||null});$('pName').value=$('pCategory').value=$('pNote').value=''}catch(e){msg('appMsg','新增商品失敗：'+e.message,'error')}}
-async function addVariant(){let product_id=$('vProduct').value;if(!product_id){msg('appMsg','請先建立商品。','error');return}try{await insert('product_variants',{product_id,sku:$('vSku').value.trim()||null,color:$('vColor').value.trim()||null,size:$('vSize').value.trim()||null,cost_price:Number($('vCost').value||0),selling_price:Number($('vPrice').value||0),stock_quantity:Number($('vStock').value||0),low_stock_threshold:Number($('vThreshold').value||0)});['vSku','vColor','vSize','vCost','vPrice'].forEach(id=>$(id).value='');$('vStock').value=0}catch(e){msg('appMsg','新增 SKU 失敗：'+e.message,'error')}}
-async function addOrder(){let order_number=$('oNumber').value.trim();if(!order_number){msg('appMsg','請填訂單編號。','error');return}try{await insert('orders',{order_number,channel:$('oChannel').value,customer_name:$('oCustomer').value.trim()||null,total_amount:Number($('oTotal').value||0),shipping_fee:Number($('oShipping').value||0),payment_fee:Number($('oFee').value||0),order_status:$('oStatus').value,payment_status:$('oPayment').value,notes:$('oNotes').value.trim()||null});$('oNumber').value=$('oCustomer').value=$('oNotes').value=''}catch(e){msg('appMsg','新增訂單失敗：'+e.message,'error')}}
-async function addExpense(){let title=$('eName').value.trim(),amount=Number($('eAmount').value);if(!title||!amount){msg('appMsg','請填支出項目與金額。','error');return}try{await insert('expenses',{title,amount,category:$('eCategory').value,expense_date:$('eDate').value||new Date().toISOString().slice(0,10)});$('eName').value=$('eAmount').value=''}catch(e){msg('appMsg','新增支出失敗：'+e.message,'error')}}
-async function adjustStock(id){let v=variants.find(x=>x.id===id);let raw=prompt('輸入庫存調整數量（增加填正數，減少填負數）', '1');if(raw===null)return;let n=Number(raw);if(!Number.isInteger(n)||n===0){alert('請輸入非 0 整數');return}let next=Number(v.stock_quantity||0)+n;if(next<0){alert('庫存不能低於 0');return}try{let {error}=await sb.from('product_variants').update({stock_quantity:next}).eq('id',id);if(error)throw error;try{await sb.from('stock_movements').insert({variant_id:id,quantity_change:n,reason:'手動庫存調整'})}catch(e){}await loadAll();msg('appMsg','庫存已更新。','success')}catch(e){msg('appMsg','庫存更新失敗：'+e.message,'error')}}
-function switchTab(tab){document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));['products','variants','orders','expenses','stock'].forEach(t=>$('tab-'+t).classList.toggle('hidden',t!==tab))}
-document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>switchTab(b.dataset.tab)));
-$('connectBtn').onclick=connect;$('clearConfig').onclick=()=>{localStorage.removeItem('cf_url');localStorage.removeItem('cf_key');$('projectUrl').value='';$('publishKey').value='';msg('setupMsg','已清除本機設定。')};
-$('loginBtn').onclick=login;$('logoutBtn').onclick=logout;$('backSetup').onclick=()=>show('setup');
-$('addProduct').onclick=addProduct;$('addVariant').onclick=addVariant;$('addOrder').onclick=addOrder;$('addExpense').onclick=addExpense;
-$('eDate').value=new Date().toISOString().slice(0,10);
-(async()=>{let c=config();if(c.url&&c.key){$('projectUrl').value=c.url;$('publishKey').value=c.key;try{sb=window.supabase.createClient(c.url,c.key);let {data}=await sb.auth.getSession();if(data.session){$('userArea').textContent=data.session.user.email||'管理員';show('app');await loadAll()}else show('login')}catch(e){show('setup')}}})();
+
+async function addVariant(){
+
+  const product_id=document.getElementById('variantProduct').value;
+
+  if(!product_id){alert('請先建立商品');return}
+
+  const color=document.getElementById('variantColor').value.trim();
+
+  const size=document.getElementById('variantSize').value.trim();
+
+  const cost_price=Number(document.getElementById('variantCost').value)||0;
+
+  const selling_price=Number(document.getElementById('variantPrice').value)||0;
+
+  const stock_quantity=Number(document.getElementById('variantStock').value)||0;
+
+  const low_stock_threshold=Number(document.getElementById('variantThreshold').value)||0;
+
+  if(!color||!size){alert('請填寫顏色和尺寸');return}
+
+  const sku='CF-'+Date.now().toString().slice(-8);
+
+  const {error}=await db.from('product_variants').insert({product_id,sku,color,size,cost_price,selling_price,stock_quantity,low_stock_threshold});
+
+  if(error){alert('新增 SKU 失敗：'+error.message);return}
+
+  ['variantColor','variantSize','variantCost','variantPrice','variantStock'].forEach(id=>document.getElementById(id).value='');
+
+  await refreshAll();
+
+}
+
+async function changeStock(id,current){
+
+  const answer=prompt('請輸入調整後的庫存數量：',current);
+
+  if(answer===null)return;
+
+  const n=Number(answer);
+
+  if(!Number.isInteger(n)||n<0){alert('請輸入大於或等於 0 的整數');return}
+
+  const {error}=await db.from('product_variants').update({stock_quantity:n}).eq('id',id);
+
+  if(error){alert('更新庫存失敗：'+error.message);return}
+
+  await refreshAll();
+
+}
+
+function renderOrders(){
+
+  const el=document.getElementById('orderList');
+
+  if(!orders.length){el.innerHTML='<div class="empty">目前沒有訂單</div>';return}
+
+  el.innerHTML='<table><thead><tr><th>訂單編號</th><th>通路</th><th>顧客</th><th>金額</th><th>狀態</th><th>付款</th></tr></thead><tbody>'+
+
+  orders.map(o=>`<tr><td>${esc(o.order_number)}</td><td>${esc(o.channel)}</td><td>${esc(o.customer_name)}</td><td>$${esc(o.total_amount)}</td><td>${esc(o.order_status)}</td><td>${esc(o.payment_status)}</td></tr>`).join('')+
+
+  '</tbody></table>';
+
+}
+
+async function addOrder(){
+
+  const order_number=document.getElementById('orderNumber').value.trim();
+
+  if(!order_number){alert('請輸入訂單編號');return}
+
+  const record={
+
+    order_number,
+
+    channel:document.getElementById('orderChannel').value,
+
+    customer_name:document.getElementById('customerName').value.trim()||null,
+
+    customer_phone:document.getElementById('customerPhone').value.trim()||null,
+
+    order_status:document.getElementById('orderStatus').value,
+
+    payment_status:document.getElementById('paymentStatus').value,
+
+    total_amount:Number(document.getElementById('orderAmount').value)||0,
+
+    shipping_fee:Number(document.getElementById('shippingFee').value)||0,
+
+    payment_fee:Number(document.getElementById('paymentFee').value)||0,
+
+    notes:document.getElementById('orderNotes').value.trim()||null
+
+  };
+
+  const {error}=await db.from('orders').insert(record);
+
+  if(error){alert('新增訂單失敗：'+error.message);return}
+
+  ['orderNumber','customerName','customerPhone','orderAmount','orderNotes'].forEach(id=>document.getElementById(id).value='');
+
+  await refreshAll();
+
+}
+
+function renderExpenses(){
+
+  const el=document.getElementById('expenseList');
+
+  if(!expenses.length){el.innerHTML='<div class="empty">目前沒有支出紀錄，或資料表尚無資料</div>';return}
+
+  const keys=Object.keys(expenses[0]);
+
+  el.innerHTML='<table><thead><tr>'+keys.map(k=>`<th>${esc(k)}</th>`).join('')+'</tr></thead><tbody>'+
+
+  expenses.map(row=>'<tr>'+keys.map(k=>`<td>${esc(row[k])}</td>`).join('')+'</tr>').join('')+
+
+  '</tbody></table>';
+
+}
+
+function renderHome(){
+
+  const low=variants.filter(v=>Number(v.stock_quantity)<=Number(v.low_stock_threshold));
+
+  document.getElementById('lowStock').innerHTML=low.length?
+
+    low.map(v=>`<p>${esc(productName(v.product_id))}｜${esc(v.color)} ${esc(v.size)}｜剩餘 ${esc(v.stock_quantity)}</p>`).join(''):
+
+    '目前沒有低庫存商品。';
+
+  const recent=[...orders].slice(-5).reverse();
+
+  document.getElementById('recentOrders').innerHTML=recent.length?
+
+    recent.map(o=>`<p>${esc(o.order_number)}｜${esc(o.channel)}｜$${esc(o.total_amount)}</p>`).join(''):
+
+    '目前沒有訂單。';
+
+}
+
+function showPage(id,btn){
+
+  document.querySelectorAll('.page').forEach(p=>p.classList.add('hidden'));
+
+  document.getElementById(id).classList.remove('hidden');
+
+  document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));
+
+  btn.classList.add('active');
+
+}
+
+initConnection();
+
 </script>
+
 </body>
+
 </html>
