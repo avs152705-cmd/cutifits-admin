@@ -314,11 +314,11 @@ th{color:#888;font-weight:500}
 
             <select id="paymentStatus">
 
-              <option value="未付款">未付款</option>
+              <option value="unpaid">未付款</option>
 
-              <option value="已付款">已付款</option>
+              <option value="paid">已付款</option>
 
-              <option value="已退款">已退款</option>
+              <option value="refunded">已退款</option>
 
             </select>
 
@@ -634,6 +634,8 @@ async function changeStock(id,current){
 
 }
 
+const orderStatusLabels={pending:'待處理',paid:'已付款',shipped:'已出貨',completed:'已完成',cancelled:'已取消'};
+const paymentStatusLabels={unpaid:'未付款',paid:'已付款',refunded:'已退款'};
 function renderOrders(){
 
   const el=document.getElementById('orderList');
@@ -642,7 +644,7 @@ function renderOrders(){
 
   el.innerHTML='<table><thead><tr><th>訂單編號</th><th>通路</th><th>顧客</th><th>金額</th><th>狀態</th><th>付款</th></tr></thead><tbody>'+
 
-  orders.map(o=>`<tr><td>${esc(o.order_number)}</td><td>${esc(o.channel)}</td><td>${esc(o.customer_name)}</td><td>$${esc(o.total_amount)}</td><td>${esc(o.order_status)}</td><td>${esc(o.payment_status)}</td></tr>`).join('')+
+  orders.map(o=>`<tr><td>${esc(o.order_number)}</td><td>${esc(o.channel)}</td><td>${esc(o.customer_name)}</td><td>$${esc(o.total_amount)}</td><td>${esc(orderStatusLabels[o.order_status]||o.order_status)}</td><td>${esc(paymentStatusLabels[o.payment_status]||o.payment_status)}</td></tr>`).join('')+
 
   '</tbody></table>';
 
@@ -680,7 +682,7 @@ async function addOrder(){
 
   const {error}=await db.from('orders').insert(record);
 
-  if(error){alert('新增訂單失敗：'+error.message);return}
+  if(error){alert('新增訂單失敗：'+error.message+'\n訂單狀態：'+record.order_status+'\n付款狀態：'+record.payment_status+'\n通路：'+record.channel);return}
 
   ['orderNumber','customerName','customerPhone','orderAmount','orderNotes'].forEach(id=>document.getElementById(id).value='');
 
