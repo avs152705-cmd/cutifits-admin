@@ -154,6 +154,7 @@ th{color:#888;font-weight:500}
 
     <button onclick="showPage('orders',this)">訂單管理</button>
 
+    <button onclick="showPage('myship',this)">賣貨便匯入 <span id="myshipBadge"></span></button>
     <button onclick="showPage('expenses',this)">支出紀錄</button>
 
   </nav>
@@ -366,6 +367,18 @@ th{color:#888;font-weight:500}
 
     </section>
 
+    <section id="myship" class="page hidden">
+      <h2>賣貨便訂單匯入</h2>
+      <div class="card">
+        <h3>Gmail 訂單通知</h3>
+        <p class="notice">收到賣家通知後，由匯入程序比對商品名稱、顏色、尺寸、售價及庫存。沒有唯一對應、金額不符、庫存不足或信件無法驗證時，保留待確認，不會扣庫存。</p>
+        <p class="notice">取消與出貨請到訂單管理更新；買家運費不是實際物流成本，另外保存。此功能不會修改賣貨便賣場庫存。</p>
+        <button class="secondary" id="myshipRefresh">重新整理匯入清單</button>
+        <div class="order-feedback" id="myshipFeedback" role="status"></div>
+      </div>
+      <div class="card"><h3>待確認 <span id="myshipPendingCount"></span></h3><div id="myshipPending">載入中…</div></div>
+      <div class="card"><h3>匯入紀錄</h3><div id="myshipHistory">載入中…</div></div>
+    </section>
     <section id="expenses" class="page hidden">
 
       <h2>支出紀錄</h2>
@@ -508,7 +521,7 @@ async function refreshAll(){
     ]);
 
     renderAll();
-
+    await refreshMyship();
   }catch(e){alert('讀取資料失敗：'+e.message)}
 
 }
@@ -753,6 +766,58 @@ async function addOrder(){
   }
 }
 
+let myshipRows=[],myshipBusy=false;
+function matchMyship(item,v){
+  const norm=x=>String(x||'').trim().toLowerCase();
+  const color=x=>norm(x).replace(/[（(](現貨|預購)[）)]/g,'').trim();
+  return norm(productName(v.product_id))===norm(item.name)&&color(v.color)===color(item.color)&&norm(v.size)===norm(item.size)&&Number(v.selling_price)===Number(item.unit_price);
+}
+function renderMyship(){
+  const pending=myshipRows.filter(x=>x.status==='pending');
+  el('myshipBadge').textContent=pending.length?'('+pending.length+')':'';
+  el('myshipPendingCount').textContent='（'+pending.length+'）';
+  el('myshipPending').innerHTML=pending.map(q=>{
+    const items=Array.isArray(q.items)?q.items:[];
+    const lines=items.map((item,i)=>{
+      const candidate=variants.filter(v=>matchMyship(item,v));
+      const opts=variants.map(v=>'<option value="'+esc(v.id)+'" '+(candidate.length===1&&candidate[0].id===v.id?'selected':'')+'>'+esc(productName(v.product_id)+'｜'+v.color+' / '+v.size+'｜'+nt(v.selling_price)+'｜庫存 '+v.stock_quantity)+'</option>').join('');
+      return '<div class="order-line"><strong>'+esc(item.name)+'</strong><p class="notice">'+esc(item.color)+' / '+esc(item.size)+' × '+esc(item.quantity)+'｜'+esc(nt(item.unit_price))+'</p><label for="ms-'+esc(q.id)+'-'+i+'">對應 SKU</label><select id="ms-'+esc(q.id)+'-'+i+'"><option value="">請選擇 SKU</option>'+opts+'</select></div>';
+    }).join('');
+    return '<article class="order-card"><div class="order-card-head"><strong>'+esc(q.order_number)+'</strong><strong>'+esc(nt(q.merchandise_total))+'</strong></div><p class="notice">'+esc(q.reason||'等待確認')+'</p><p class="notice">買家運費：'+esc(nt(q.buyer_shipping))+'｜訂單合計：'+esc(nt(q.buyer_total))+'</p>'+lines+'<button class="primary" data-ms="confirm" data-id="'+esc(q.id)+'" '+(!items.length?'disabled':'')+'>確認匯入並扣庫存</button> <button class="secondary" data-ms="ignore" data-id="'+esc(q.id)+'">排除此單</button></article>';
+  }).join('')||'<p class="empty">目前沒有待確認訂單</p>';
+  const labels={imported:'已匯入',ignored:'已排除',duplicate:'已存在'};
+  el('myshipHistory').innerHTML=myshipRows.filter(q=>q.status!=='pending').map(q=>'<article class="order-card"><div class="order-card-head"><strong>'+esc(q.order_number)+'</strong><strong>'+esc(labels[q.status]||q.status)+'</strong></div><p class="notice">'+esc(q.reason)+'</p></article>').join('')||'<p class="empty">尚無匯入紀錄</p>';
+}
+async function refreshMyship(){
+  try{myshipRows=(await getTable('cf_myship_inbox')).sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at)));renderMyship();}
+  catch(e){el('myshipFeedback').textContent='讀取匯入清單失敗：'+e.message;}
+}
+el('myshipRefresh').addEventListener('click',async()=>{if(myshipBusy)return;el('myshipFeedback').textContent='重新整理中…';await refreshAll();if(el('myshipFeedback').textContent==='重新整理中…')el('myshipFeedback').textContent='已更新。';});
+el('myshipPending').addEventListener('click',async e=>{
+  const t=e.target;if(!t.dataset.ms||myshipBusy||orderBusy)return;
+  const q=myshipRows.find(x=>x.id===t.dataset.id&&x.status==='pending');if(!q)return;
+  const f=el('myshipFeedback'),action=t.dataset.ms;
+  let mapping;
+  if(action==='confirm'){
+    mapping=q.items.map((_,i)=>el('ms-'+q.id+'-'+i).value);
+    if(!mapping.length||mapping.some(x=>!x)){f.textContent='請選擇每項商品的 SKU';return;}
+    if(!confirm('請確認此訂單仍有效、未取消，並且 SKU 與實際商品相符。匯入會立即扣庫存。'))return;
+  }else if(!confirm('排除此筆訂單？這筆通知不會再被自動匯入。'))return;
+  myshipBusy=true;orderBusy=true;t.disabled=true;f.textContent='處理中…';
+  try{
+    if(action==='confirm'){
+      const {data,error}=await db.rpc('cf_myship_process',{p_number:q.order_number,p_mapping:mapping});
+      if(error)throw error;
+      f.textContent=data==='imported'?'已匯入並扣庫存。':data==='pending'?'仍需確認，請查看訂單原因。':'此訂單已處理，不重複扣庫存。';
+    }else{
+      const {data,error}=await db.from('cf_myship_inbox').update({status:'ignored',reason:'管理員已排除',updated_at:new Date().toISOString()}).eq('id',q.id).eq('status','pending').select('id');
+      if(error)throw error;
+      f.textContent=data.length?'已排除，未扣庫存。':'訂單已被處理，請重新確認。';
+    }
+    await refreshAll();
+  }catch(err){f.textContent='處理失敗：'+err.message;}
+  finally{myshipBusy=false;orderBusy=false;t.disabled=false;renderOrderLines();}
+});
 function renderExpenses(){
 
   const el=document.getElementById('expenseList');
