@@ -152,7 +152,7 @@ th{color:#888;font-weight:500}
 
     <button onclick="showPage('variants',this)">SKU／庫存</button>
 
-    <button onclick="showPage('orders',this)">訂單管理</button>
+    <button onclick="showPage('orders',this)">訂單管理</button><button onclick="showPage('procurement',this)">進貨／到貨 <span id="procBadge"></span></button>
 
     <button onclick="showPage('myship',this)">賣貨便匯入 <span id="myshipBadge"></span></button>
     <button onclick="showPage('expenses',this)">支出紀錄</button>
@@ -245,7 +245,7 @@ th{color:#888;font-weight:500}
 
           <div><label>售價</label><input id="variantPrice" type="number" min="0" placeholder="0"></div>
 
-          <div><label>初始庫存</label><input id="variantStock" type="number" min="0" placeholder="0"></div>
+          <div><label>銷售模式</label><select id="variantMode"><option value="stock">現貨</option><option value="preorder">預購</option><option value="both">現貨＋預購</option></select></div><div><label>可售現貨</label><input id="variantStock" type="number" min="0" placeholder="0"></div><div><label>預購額度</label><input id="variantQuota" type="number" min="0" value="0"></div>
 
           <div><label>低庫存提醒數量</label><input id="variantThreshold" type="number" min="0" value="2"></div>
 
@@ -351,8 +351,8 @@ th{color:#888;font-weight:500}
         <div id="orderLines"></div>
         <button type="button" class="secondary" id="addOrderLine">＋ 新增商品</button>
         <div class="order-total"><span>商品總額</span><strong id="orderAmount">NT$ 0</strong></div>
-        <p class="notice">按 SKU 售價 × 數量計算。物流及金流費用分開記錄，不計入商品總額。儲存時會立即扣庫存。</p>
-        <button class="primary" id="saveOrder" onclick="addOrder()">建立訂單並扣庫存</button>
+        <p class="notice">按 SKU 售價 × 數量計算。物流及金流費用分開記錄，不計入商品總額。儲存時會立即扣現貨或預購額度。</p>
+        <button class="primary" id="saveOrder" onclick="addOrder()">建立訂單並扣額度</button>
         <div id="orderFeedback" class="order-feedback" role="status" aria-live="polite"></div>
 
       </div>
@@ -367,11 +367,11 @@ th{color:#888;font-weight:500}
 
     </section>
 
-    <section id="myship" class="page hidden">
+    <section id="procurement" class="page hidden"><h2>進貨／到貨管理</h2><div class="stats"><div class="stat"><span>待進貨</span><strong id="procOutstanding">0</strong></div><div class="stat"><span>已到貨待出貨</span><strong id="procReceived">0</strong></div><div class="stat"><span>預購剩餘額度</span><strong id="procQuota">0</strong></div></div><div class="card"><h3>待進貨清單（依 SKU）</h3><div id="procSummary"></div></div><div class="card"><h3>訂單到貨登記</h3><p class="notice">收到貨品後才登記，已到貨商品保留給原訂單，不會增加可售現貨。</p><div id="procFeedback" role="status" class="order-feedback"></div><div id="procList"></div></div></section><section id="myship" class="page hidden">
       <h2>賣貨便訂單匯入</h2>
       <div class="card">
         <h3>Gmail 訂單通知</h3>
-        <p class="notice">收到賣家通知後，由匯入程序比對商品名稱、顏色、尺寸、售價及庫存。沒有唯一對應、金額不符、庫存不足或信件無法驗證時，保留待確認，不會扣庫存。</p>
+        <p class="notice">收到賣家通知後，由匯入程序比對商品名稱、顏色、尺寸、售價及現貨／預購額度。沒有唯一對應、金額不符、額度不足、模式不明或信件無法驗證時，保留待確認，不會扣額度。</p>
         <p class="notice">取消與出貨請到訂單管理更新；買家運費不是實際物流成本，另外保存。此功能不會修改賣貨便賣場庫存。</p>
         <button class="secondary" id="myshipRefresh">重新整理匯入清單</button>
         <div class="order-feedback" id="myshipFeedback" role="status"></div>
@@ -534,7 +534,7 @@ function renderAll(){
 
   document.getElementById('statOrders').textContent=orders.length;
 
-  renderProducts();renderVariants();renderOrderLines();renderOrders();renderExpenses();renderHome();
+  renderProducts();renderVariants();renderOrderLines();renderOrders();renderExpenses();renderHome();renderProcurement();
 
 }
 
@@ -594,15 +594,20 @@ async function deleteProduct(id){
 
 function productName(id){return products.find(p=>p.id===id)?.product_name||'—'}
 
+const modeLabels={stock:'現貨',preorder:'預購',both:'現貨＋預購'};
+const modesFor=v=>v?.sale_mode==='both'?['stock','preorder']:v?[v.sale_mode||'stock']:[];
+const chosenMode=(v,mode)=>modesFor(v).includes(mode)?mode:(modesFor(v).length===1?modesFor(v)[0]:'');
+const available=(v,mode)=>Number(mode==='preorder'?v.preorder_quota:v.stock_quantity)||0;
+const inventoryText=v=>'現貨 '+Number(v.stock_quantity||0)+'／預購 '+Number(v.preorder_quota||0);
 function renderVariants(){
 
   const el=document.getElementById('variantList');
 
   if(!variants.length){el.innerHTML='<div class="empty">目前沒有 SKU</div>';return}
 
-  el.innerHTML='<table><thead><tr><th>商品</th><th>SKU</th><th>顏色／尺寸</th><th>成本</th><th>售價</th><th>庫存</th><th>操作</th></tr></thead><tbody>'+
+  el.innerHTML='<table><thead><tr><th>商品</th><th>SKU</th><th>顏色／尺寸</th><th>成本</th><th>售價</th><th>銷售模式</th><th>可售現貨</th><th>預購額度</th><th>操作</th></tr></thead><tbody>'+
 
-  variants.map(v=>`<tr><td>${esc(productName(v.product_id))}</td><td>${esc(v.sku)}</td><td>${esc(v.color)}／${esc(v.size)}</td><td>${esc(v.cost_price)}</td><td>${esc(v.selling_price)}</td><td>${esc(v.stock_quantity)}</td><td><button class="secondary" onclick="changeStock('${v.id}',${Number(v.stock_quantity)||0})">調整</button></td></tr>`).join('')+
+  variants.map(v=>`<tr><td>${esc(productName(v.product_id))}</td><td>${esc(v.sku)}</td><td>${esc(v.color)}／${esc(v.size)}</td><td>${esc(v.cost_price)}</td><td>${esc(v.selling_price)}</td><td>${esc(modeLabels[v.sale_mode]||'現貨')}</td><td>${esc(v.stock_quantity)}</td><td>${esc(v.preorder_quota||0)}</td><td><button class="secondary" onclick="changeInventory('${v.id}')">調整</button></td></tr>`).join('')+
 
   '</tbody></table>';
 
@@ -625,39 +630,35 @@ async function addVariant(){
   const stock_quantity=Number(document.getElementById('variantStock').value)||0;
 
   const low_stock_threshold=Number(document.getElementById('variantThreshold').value)||0;
+  const sale_mode=document.getElementById('variantMode').value,preorder_quota=Number(document.getElementById('variantQuota').value)||0;
+  if(![stock_quantity,preorder_quota,low_stock_threshold].every(n=>Number.isSafeInteger(n)&&n>=0)||![cost_price,selling_price].every(n=>Number.isFinite(n)&&n>=0)){alert('庫存與額度須為非負整數，金額不得為負');return;}
+  if((sale_mode==='stock'&&preorder_quota>0)||(sale_mode==='preorder'&&stock_quantity>0)){alert('數量與銷售模式不符，請選現貨＋預購或修正數量');return;}
 
   if(!color||!size){alert('請填寫顏色和尺寸');return}
 
   const sku='CF-'+Date.now().toString().slice(-8);
 
-  const {error}=await db.from('product_variants').insert({product_id,sku,color,size,cost_price,selling_price,stock_quantity,low_stock_threshold});
+  const {error}=await db.from('product_variants').insert({product_id,sku,color,size,cost_price,selling_price,stock_quantity,low_stock_threshold,sale_mode,preorder_quota});
 
   if(error){alert('新增 SKU 失敗：'+error.message);return}
 
-  ['variantColor','variantSize','variantCost','variantPrice','variantStock'].forEach(id=>document.getElementById(id).value='');
+  ['variantColor','variantSize','variantCost','variantPrice','variantStock'].forEach(id=>document.getElementById(id).value='');document.getElementById('variantQuota').value='0';
 
   await refreshAll();
 
 }
 
-async function changeStock(id,current){
-
-  const answer=prompt('請輸入調整後的庫存數量：',current);
-
-  if(answer===null)return;
-
-  const n=Number(answer);
-
-  if(!Number.isInteger(n)||n<0){alert('請輸入大於或等於 0 的整數');return}
-
-  const {data,error}=await db.from('product_variants').update({stock_quantity:n}).eq('id',id).eq('stock_quantity',current).select('id');
-  if(error){alert('更新庫存失敗：'+error.message);return}
-  if(!data.length){alert('庫存已變更，請確認新庫存後再調整。');await refreshAll();return}
-
-  await refreshAll();
-
+async function changeInventory(id){
+ const v=variants.find(x=>x.id===id);if(!v)return;
+ const raw=prompt('銷售模式：1 現貨、2 預購、3 現貨＋預購',({stock:'1',preorder:'2',both:'3'})[v.sale_mode]||'1');if(raw===null)return;
+ const sale_mode=({'1':'stock','2':'preorder','3':'both'})[raw.trim()];if(!sale_mode){alert('請輸入 1、2 或 3');return;}
+ const stock=prompt('可售現貨數量（不含已分配訂單）',v.stock_quantity);if(stock===null)return;
+ const quota=prompt('剩餘預購額度',v.preorder_quota||0);if(quota===null)return;
+ const a=Number(stock),b=Number(quota);if(!stock.trim()||!quota.trim()||![a,b].every(n=>Number.isSafeInteger(n)&&n>=0&&n<=2147483647)){alert('請輸入非負整數');return;}
+ if(!confirm('儲存 '+modeLabels[sale_mode]+'：現貨 '+a+'／預購 '+b+'？'))return;
+ const {data,error}=await db.from('product_variants').update({sale_mode,stock_quantity:a,preorder_quota:b}).eq('id',id).eq('stock_quantity',v.stock_quantity).eq('preorder_quota',v.preorder_quota).eq('sale_mode',v.sale_mode).select('id');
+ if(error||!data?.length)alert(error?'更新失敗：'+error.message:'數量已變更，請重新確認');await refreshAll();
 }
-
 const orderStatusLabels={pending:'待處理',paid:'已付款',shipped:'已出貨',completed:'已完成',cancelled:'已取消'};
 const paymentStatusLabels={unpaid:'未付款',paid:'已付款',refunded:'已退款'};
 const el=id=>document.getElementById(id);
@@ -666,9 +667,12 @@ const statusOptions=(map,selected,only)=>Object.entries(map).filter(([key])=>!on
 function renderOrderLines(){
   const holder=el('orderLines');
   holder.innerHTML=orderDraft.map((line,i)=>{
-    const options=variants.map(v=>'<option value="'+esc(v.id)+'"'+(v.id===line.variant_id?' selected':'')+'>'+esc(productName(v.product_id)+'｜'+v.color+' / '+v.size+'｜'+v.sku+'｜剩 '+v.stock_quantity+'｜'+nt(v.selling_price))+'</option>').join('');
+    const options=variants.map(v=>'<option value="'+esc(v.id)+'"'+(v.id===line.variant_id?' selected':'')+'>'+esc(productName(v.product_id)+'｜'+v.color+' / '+v.size+'｜'+v.sku+'｜'+inventoryText(v)+'｜'+nt(v.selling_price))+'</option>').join('');
+    const selected=variants.find(v=>v.id===line.variant_id);
+    line.fulfillment_type=chosenMode(selected,line.fulfillment_type);
+    const modeSelect='<label>履約模式</label><select data-line="'+i+'" data-field="fulfillment_type"><option value="">請選擇模式</option>'+statusOptions({stock:'現貨',preorder:'預購'},line.fulfillment_type,modesFor(selected))+'</select>';
     const missing=line.variant_id&&!variants.some(v=>v.id===line.variant_id)?'<option value="'+esc(line.variant_id)+'" selected>SKU 已不存在</option>':'';
-    return '<div class="order-line"><label for="lineSku'+i+'">商品／顏色／尺寸</label><select id="lineSku'+i+'" data-line="'+i+'" data-field="variant_id"><option value="">請選擇 SKU</option>'+options+missing+'</select><div class="line-bottom"><div><label for="lineQty'+i+'">數量</label><input id="lineQty'+i+'" data-line="'+i+'" data-field="quantity" type="number" inputmode="numeric" min="1" step="1" value="'+esc(line.quantity)+'"></div><div class="line-summary" id="lineSum'+i+'"></div><button type="button" class="secondary" data-remove="'+i+'" '+(orderDraft.length===1?'disabled':'')+'>移除</button></div></div>';
+    return '<div class="order-line"><label for="lineSku'+i+'">商品／顏色／尺寸</label><select id="lineSku'+i+'" data-line="'+i+'" data-field="variant_id"><option value="">請選擇 SKU</option>'+options+missing+'</select>'+modeSelect+'<div class="line-bottom"><div><label for="lineQty'+i+'">數量</label><input id="lineQty'+i+'" data-line="'+i+'" data-field="quantity" type="number" inputmode="numeric" min="1" step="1" value="'+esc(line.quantity)+'"></div><div class="line-summary" id="lineSum'+i+'"></div><button type="button" class="secondary" data-remove="'+i+'" '+(orderDraft.length===1?'disabled':'')+'>移除</button></div></div>';
   }).join('');
   el('addOrderLine').disabled=orderDraft.length>=100||!variants.length||orderBusy;
   updateOrderTotals();
@@ -681,19 +685,19 @@ function updateOrderTotals(){
     const amount=v&&valid?Math.round(Number(v.selling_price)*100)*q:0;
     sum+=amount;
     const display=el('lineSum'+i);
-    if(display)display.textContent=v?(valid?nt(amount/100)+(q>v.stock_quantity?' · 庫存不足':''):'請輸入正整數'):'—';
+    if(display)display.textContent=v?(valid?nt(amount/100)+(!line.fulfillment_type?' · 請選模式':q>available(v,line.fulfillment_type)?' · 額度不足':' · 剩 '+available(v,line.fulfillment_type)):'請輸入正整數'):'—';
   });
   el('orderAmount').textContent=nt(sum/100);
 }
 el('orderLines').addEventListener('input',e=>{
   const t=e.target;if(t.dataset.line===undefined)return;
-  orderDraft[Number(t.dataset.line)][t.dataset.field]=t.value;
-  updateOrderTotals();
+  const line=orderDraft[Number(t.dataset.line)];line[t.dataset.field]=t.value;
+  if(t.dataset.field==='variant_id'){line.fulfillment_type='';renderOrderLines();}else updateOrderTotals();
 });
 el('orderLines').addEventListener('change',e=>{
   const t=e.target;if(t.dataset.line===undefined)return;
-  orderDraft[Number(t.dataset.line)][t.dataset.field]=t.value;
-  updateOrderTotals();
+  const line=orderDraft[Number(t.dataset.line)];line[t.dataset.field]=t.value;
+  if(t.dataset.field==='variant_id'){line.fulfillment_type='';renderOrderLines();}else updateOrderTotals();
 });
 el('orderLines').addEventListener('click',e=>{
   const i=e.target.dataset.remove;if(i===undefined||orderBusy||orderDraft.length===1)return;
@@ -706,7 +710,7 @@ function renderOrders(){
   if(!orders.length){holder.innerHTML='<div class="empty">目前沒有訂單</div>';return}
   holder.innerHTML=[...orders].sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at))).map(o=>{
     const items=orderItems.filter(x=>x.order_id===o.id);
-    const detail=items.length?'<ul>'+items.map(x=>'<li>'+esc(x.product_name)+' ・ '+esc(x.color)+' / '+esc(x.size)+' ・ '+esc(x.sku)+'<br>'+esc(nt(x.unit_price))+' × '+esc(x.quantity)+' = '+esc(nt(Number(x.unit_price)*Number(x.quantity)))+'</li>').join('')+'</ul>':'<p class="notice">舊訂單沒有商品明細，不會自動補庫存。</p>';
+    const detail=items.length?'<ul>'+items.map(x=>'<li>'+esc(x.product_name)+' ・ '+esc(x.color)+' / '+esc(x.size)+' ・ '+esc(x.sku)+' ・ '+esc(modeLabels[x.fulfillment_type]||'現貨')+(x.fulfillment_type==='preorder'?'（到貨 '+esc(x.received_quantity)+'/'+esc(x.quantity)+'）':'')+'<br>'+esc(nt(x.unit_price))+' × '+esc(x.quantity)+' = '+esc(nt(Number(x.unit_price)*Number(x.quantity)))+'</li>').join('')+'</ul>':'<p class="notice">舊訂單沒有商品明細，不會自動補庫存。</p>';
     const id=esc(o.id);
     return '<article class="order-card"><div class="order-card-head"><strong>'+esc(o.order_number)+'</strong><strong>'+esc(nt(o.total_amount))+'</strong></div><div class="order-status">'+esc(o.channel)+'｜'+esc(o.customer_name||'未填顧客')+'｜'+esc(orderStatusLabels[o.order_status]||o.order_status)+' / '+esc(paymentStatusLabels[o.payment_status]||o.payment_status)+'</div><details><summary>商品明細（'+items.length+' 項）</summary>'+detail+'<p class="notice">物流：'+esc(nt(o.shipping_fee))+'｜金流：'+esc(nt(o.payment_fee))+'</p></details><div class="grid"><div><label for="os-'+id+'">訂單狀態</label><select id="os-'+id+'" data-status="'+id+'">'+statusOptions(orderStatusLabels,o.order_status,o.order_status==='cancelled'?['cancelled']:null)+'</select></div><div><label for="ps-'+id+'">付款狀態</label><select id="ps-'+id+'">'+statusOptions(paymentStatusLabels,o.payment_status)+'</select></div></div><button type="button" class="secondary" data-save-status="'+id+'">儲存狀態</button><p class="order-feedback" id="feedback-'+id+'" role="status"></p></article>';
   }).join('');
@@ -718,7 +722,7 @@ el('orderList').addEventListener('click',async e=>{
   const status=el('os-'+id).value,payment=el('ps-'+id).value,feedback=el('feedback-'+id);
   if(status==='paid'&&payment!=='paid'){feedback.textContent='已付款訂單的付款狀態需為已付款';return}
   if(payment==='refunded'&&status!=='cancelled'){feedback.textContent='退款請同時取消訂單，並確認商品已退回。';return}
-  if(status==='cancelled'&&o.order_status!=='cancelled'&&!confirm('確定取消？新版本訂單會補回原扣庫存。若已出貨，請先確認商品已實際退回。舊訂單無明細不會自動補回。'))return;
+  if(status==='cancelled'&&o.order_status!=='cancelled'&&!confirm('確定取消？訂單會補回原扣現貨或預購額度；已到貨的預購商品會轉為現貨。若已出貨，請先確認商品已實際退回。舊訂單無明細不會自動補回。'))return;
   orderBusy=true;e.target.disabled=true;feedback.textContent='儲存中…';
   try{
     const {error}=await db.rpc('cf_update_order',{p_order_id:id,p_order_status:status,p_payment_status:payment,p_expected_order_status:o.order_status,p_expected_payment_status:o.payment_status});
@@ -740,8 +744,8 @@ async function addOrder(){
     if(!v)return fail('請選擇每項商品的 SKU');
     if(seen.has(v.id))return fail('同一 SKU 請合併為一項');
     if(!Number.isSafeInteger(q)||q<1||q>999999999)return fail('數量必須為正整數');
-    if(q>Number(v.stock_quantity))return fail('庫存不足：'+productName(v.product_id)+' / '+v.color+' / '+v.size);
-    seen.add(v.id);items.push({variant_id:v.id,quantity:q});
+    const mode=chosenMode(v,line.fulfillment_type);if(!mode)return fail('請選擇現貨或預購模式');if(q>available(v,mode))return fail('額度不足：'+productName(v.product_id)+' / '+v.color+' / '+v.size);
+    seen.add(v.id);items.push({variant_id:v.id,quantity:q,fulfillment_type:mode});
   }
   const shipping=Number(el('shippingFee').value||0),fee=Number(el('paymentFee').value||0);
   if(![shipping,fee].every(n=>Number.isFinite(n)&&n>=0&&n<=9999999999.99&&Math.abs(n*100-Math.round(n*100))<0.001))return fail('費用請填非負金額，最多兩位小數');
@@ -757,7 +761,7 @@ async function addOrder(){
     ['orderNumber','customerName','customerPhone','orderNotes'].forEach(id=>el(id).value='');
     el('shippingFee').value='0';el('paymentFee').value='0';el('orderStatus').value='pending';el('paymentStatus').value='unpaid';
     orderDraft=[{variant_id:'',quantity:1}];
-    fail('訂單已建立，庫存已扣除。');
+    fail('訂單已建立，對應額度已扣除。');
     await refreshAll();
   }catch(err){
     fail('新增失敗：'+err.message+'。若網路中斷，請先重新整理並核對訂單編號，以免重複送出。');
@@ -767,10 +771,16 @@ async function addOrder(){
 }
 
 let myshipRows=[],myshipBusy=false;
+function normalizeSku(x,kind){
+ let n=String(x??'').normalize('NFKC').replace(/\s+/g,'').toLowerCase();
+ if(kind==='color'||kind==='size')n=n.replace(/\((現貨|預購)\)/g,'');
+ if(kind==='color')n=({'黑色':'黑','白色':'白','灰色':'灰','深灰色':'深灰','咖色':'咖','咖啡色':'咖','杏色':'杏'})[n]||n;
+ if(kind==='size'&&['free','freesize'].includes(n))n='f';
+ return n;
+}
+function markerMode(item){const n=normalizeSku(String(item.color||'')+' '+String(item.size||''),'marker');return n.includes('(現貨)')&&n.includes('(預購)')?'conflict':n.includes('(現貨)')?'stock':n.includes('(預購)')?'preorder':'';}
 function matchMyship(item,v){
-  const norm=x=>String(x||'').trim().toLowerCase();
-  const color=x=>norm(x).replace(/[（(](現貨|預購)[）)]/g,'').trim();
-  return norm(productName(v.product_id))===norm(item.name)&&color(v.color)===color(item.color)&&norm(v.size)===norm(item.size)&&Number(v.selling_price)===Number(item.unit_price);
+ return normalizeSku(productName(v.product_id),'name')===normalizeSku(item.name,'name')&&normalizeSku(v.color,'color')===normalizeSku(item.color,'color')&&normalizeSku(v.size,'size')===normalizeSku(item.size,'size')&&Number(v.selling_price)===Number(item.unit_price);
 }
 function renderMyship(){
   const pending=myshipRows.filter(x=>x.status==='pending');
@@ -780,10 +790,10 @@ function renderMyship(){
     const items=Array.isArray(q.items)?q.items:[];
     const lines=items.map((item,i)=>{
       const candidate=variants.filter(v=>matchMyship(item,v));
-      const opts=variants.map(v=>'<option value="'+esc(v.id)+'" '+(candidate.length===1&&candidate[0].id===v.id?'selected':'')+'>'+esc(productName(v.product_id)+'｜'+v.color+' / '+v.size+'｜'+nt(v.selling_price)+'｜庫存 '+v.stock_quantity)+'</option>').join('');
-      return '<div class="order-line"><strong>'+esc(item.name)+'</strong><p class="notice">'+esc(item.color)+' / '+esc(item.size)+' × '+esc(item.quantity)+'｜'+esc(nt(item.unit_price))+'</p><label for="ms-'+esc(q.id)+'-'+i+'">對應 SKU</label><select id="ms-'+esc(q.id)+'-'+i+'"><option value="">請選擇 SKU</option>'+opts+'</select></div>';
+      const opts=variants.map(v=>'<option value="'+esc(v.id)+'" '+(candidate.length===1&&candidate[0].id===v.id?'selected':'')+'>'+esc(productName(v.product_id)+'｜'+v.color+' / '+v.size+'｜'+nt(v.selling_price)+'｜'+inventoryText(v))+'</option>').join('');
+      return '<div class="order-line"><strong>'+esc(item.name)+'</strong><p class="notice">'+esc(item.color)+' / '+esc(item.size)+' × '+esc(item.quantity)+'｜'+esc(nt(item.unit_price))+'</p><label for="ms-'+esc(q.id)+'-'+i+'">對應 SKU</label><select id="ms-'+esc(q.id)+'-'+i+'"><option value="">請選擇 SKU</option>'+opts+'</select><label>現貨／預購</label><select id="mm-'+esc(q.id)+'-'+i+'"><option value="">依通知或 SKU 模式自動判斷</option>'+statusOptions({stock:'現貨',preorder:'預購'},markerMode(item))+'</select></div>';
     }).join('');
-    return '<article class="order-card"><div class="order-card-head"><strong>'+esc(q.order_number)+'</strong><strong>'+esc(nt(q.merchandise_total))+'</strong></div><p class="notice">'+esc(q.reason||'等待確認')+'</p><p class="notice">買家運費：'+esc(nt(q.buyer_shipping))+'｜訂單合計：'+esc(nt(q.buyer_total))+'</p>'+lines+'<button class="primary" data-ms="confirm" data-id="'+esc(q.id)+'" '+(!items.length?'disabled':'')+'>確認匯入並扣庫存</button> <button class="secondary" data-ms="ignore" data-id="'+esc(q.id)+'">排除此單</button></article>';
+    return '<article class="order-card"><div class="order-card-head"><strong>'+esc(q.order_number)+'</strong><strong>'+esc(nt(q.merchandise_total))+'</strong></div><p class="notice">'+esc(q.reason||'等待確認')+'</p><p class="notice">買家運費：'+esc(nt(q.buyer_shipping))+'｜訂單合計：'+esc(nt(q.buyer_total))+'</p>'+lines+'<button class="primary" data-ms="confirm" data-id="'+esc(q.id)+'" '+(!items.length?'disabled':'')+'>確認匯入並扣額度</button> <button class="secondary" data-ms="ignore" data-id="'+esc(q.id)+'">排除此單</button></article>';
   }).join('')||'<p class="empty">目前沒有待確認訂單</p>';
   const labels={imported:'已匯入',ignored:'已排除',duplicate:'已存在'};
   el('myshipHistory').innerHTML=myshipRows.filter(q=>q.status!=='pending').map(q=>'<article class="order-card"><div class="order-card-head"><strong>'+esc(q.order_number)+'</strong><strong>'+esc(labels[q.status]||q.status)+'</strong></div><p class="notice">'+esc(q.reason)+'</p></article>').join('')||'<p class="empty">尚無匯入紀錄</p>';
@@ -799,16 +809,16 @@ el('myshipPending').addEventListener('click',async e=>{
   const f=el('myshipFeedback'),action=t.dataset.ms;
   let mapping;
   if(action==='confirm'){
-    mapping=q.items.map((_,i)=>el('ms-'+q.id+'-'+i).value);
-    if(!mapping.length||mapping.some(x=>!x)){f.textContent='請選擇每項商品的 SKU';return;}
-    if(!confirm('請確認此訂單仍有效、未取消，並且 SKU 與實際商品相符。匯入會立即扣庫存。'))return;
+    mapping=q.items.map((_,i)=>({variant_id:el('ms-'+q.id+'-'+i).value,fulfillment_type:el('mm-'+q.id+'-'+i).value}));
+    if(!mapping.length||mapping.some(x=>!x.variant_id)){f.textContent='請選擇每項商品的 SKU';return;}
+    if(!confirm('請確認此訂單仍有效、未取消，並且 SKU 與實際商品相符。匯入會立即扣對應額度。'))return;
   }else if(!confirm('排除此筆訂單？這筆通知不會再被自動匯入。'))return;
   myshipBusy=true;orderBusy=true;t.disabled=true;f.textContent='處理中…';
   try{
     if(action==='confirm'){
       const {data,error}=await db.rpc('cf_myship_process',{p_number:q.order_number,p_mapping:mapping});
       if(error)throw error;
-      f.textContent=data==='imported'?'已匯入並扣庫存。':data==='pending'?'仍需確認，請查看訂單原因。':'此訂單已處理，不重複扣庫存。';
+      f.textContent=data==='imported'?'已匯入並扣額度。':data==='pending'?'仍需確認，請查看訂單原因。':'此訂單已處理，不重複扣庫存。';
     }else{
       const {data,error}=await db.from('cf_myship_inbox').update({status:'ignored',reason:'管理員已排除',updated_at:new Date().toISOString()}).eq('id',q.id).eq('status','pending').select('id');
       if(error)throw error;
@@ -834,13 +844,33 @@ function renderExpenses(){
 
 }
 
+function renderProcurement(){
+ const active=orderItems.filter(i=>i.fulfillment_type==='preorder'&&orders.some(o=>o.id===i.order_id&&['pending','paid'].includes(o.order_status)));
+ const outstanding=active.reduce((n,i)=>n+Number(i.quantity)-Number(i.received_quantity),0);
+ el('procOutstanding').textContent=outstanding;el('procBadge').textContent=outstanding?'('+outstanding+')':'';
+ el('procReceived').textContent=active.reduce((n,i)=>n+Number(i.received_quantity),0);
+ el('procQuota').textContent=variants.reduce((n,v)=>n+Number(v.preorder_quota||0),0);
+ const groups=new Map();
+ for(const i of active){const n=Number(i.quantity)-Number(i.received_quantity);if(n<=0)continue;const g=groups.get(i.variant_id)||{i,n:0};g.n+=n;groups.set(i.variant_id,g);}
+ el('procSummary').innerHTML=[...groups.values()].map(({i,n})=>'<div class="order-card"><div class="order-card-head"><strong>'+esc(i.product_name)+'</strong><strong>'+n+' 件</strong></div><p class="notice">'+esc(i.color)+' / '+esc(i.size)+'｜'+esc(i.sku)+'</p></div>').join('')||'<p class="empty">目前沒有待進貨商品</p>';
+ el('procList').innerHTML=active.map(i=>{const o=orders.find(o=>o.id===i.order_id),left=Number(i.quantity)-Number(i.received_quantity);return '<article class="order-card"><strong>'+esc(i.product_name)+'</strong><p class="notice">'+esc(o.order_number)+'｜'+esc(i.color)+' / '+esc(i.size)+'｜'+esc(i.sku)+'</p><p>已到貨 '+esc(i.received_quantity)+'／'+esc(i.quantity)+' 件</p>'+(left>0?'<label>本次到貨數量</label><input id="receive-'+esc(i.id)+'" type="number" inputmode="numeric" min="1" max="'+left+'" value="'+left+'"><button class="primary" data-receive="'+esc(i.id)+'">確認到貨</button>':'<p class="notice">已全部到貨，可至訂單管理出貨。</p>')+'</article>';}).join('')||'<p class="empty">尚無待出貨的預購訂單</p>';
+}
+el('procList').addEventListener('click',async e=>{
+ const id=e.target.dataset.receive;if(!id||orderBusy)return;const i=orderItems.find(x=>x.id===id);if(!i)return;
+ const q=Number(el('receive-'+id).value),f=el('procFeedback');
+ if(!Number.isSafeInteger(q)||q<1||q>Number(i.quantity)-Number(i.received_quantity)){f.textContent='請填有效到貨數量';return;}
+ if(!confirm('確認這筆訂單已實際到貨 '+q+' 件？'))return;
+ orderBusy=true;e.target.disabled=true;f.textContent='登記中…';
+ try{const {error}=await db.rpc('cf_receive_preorder',{p_item_id:id,p_qty:q,p_expected_received:i.received_quantity});if(error)throw error;await refreshAll();f.textContent='已登記到貨，商品已保留給原訂單。';}
+ catch(err){f.textContent='登記失敗：'+err.message;}finally{orderBusy=false;e.target.disabled=false;}
+});
 function renderHome(){
 
-  const low=variants.filter(v=>Number(v.stock_quantity)<=Number(v.low_stock_threshold));
+  const low=variants.flatMap(v=>modesFor(v).filter(mode=>available(v,mode)<=Number(v.low_stock_threshold)).map(mode=>({v,mode})));
 
   document.getElementById('lowStock').innerHTML=low.length?
 
-    low.map(v=>`<p>${esc(productName(v.product_id))}｜${esc(v.color)} ${esc(v.size)}｜剩餘 ${esc(v.stock_quantity)}</p>`).join(''):
+    low.map(({v,mode})=>`<p>${esc(productName(v.product_id))}｜${esc(v.color)} ${esc(v.size)}｜${modeLabels[mode]} 剩餘 ${available(v,mode)}</p>`).join(''):
 
     '目前沒有低庫存商品。';
 
